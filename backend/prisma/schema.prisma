@@ -1,0 +1,994 @@
+// =====================================================================
+//  CRM Tecnológico — Esquema de datos
+//  PostgreSQL 16 + Prisma. Los campos flexibles usan JSONB.
+// =====================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------
+//  ENUMS
+// ---------------------------------------------------------------------
+
+enum UserRole {
+  ADMIN
+  TECHNICIAN
+}
+
+/// Estados del ciclo de vida de una orden de servicio.
+enum OrderStatus {
+  PENDING           // Recibida, sin diagnosticar
+  DIAGNOSING        // En revisión
+  QUOTING_PARTS     // Cotizando componentes
+  WAITING_APPROVAL  // Esperando que el cliente apruebe la cotización
+  WAITING_PARTS     // Componentes pedidos, en espera
+  IN_REPAIR         // En reparación
+  TESTING           // En pruebas
+  MAINTENANCE       // Mantenimiento preventivo
+  COMPLETED         // Terminada, lista para entrega
+  DELIVERED         // Entregada al cliente
+  CANCELLED         // Cancelada
+}
+
+enum OrderPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+/// Naturaleza del trabajo: condiciona qué evidencias se piden.
+enum ServiceKind {
+  HARDWARE
+  SOFTWARE
+  BOTH
+  OTHER
+}
+
+enum CustomerType {
+  INDIVIDUAL   // Cliente final persona
+  BUSINESS     // Empresa
+  DISTRIBUTOR  // Distribuidor / revendedor
+}
+
+enum EquipmentType {
+  LAPTOP
+  DESKTOP
+  ALL_IN_ONE
+  SERVER
+  PRINTER
+  MONITOR
+  PHONE
+  TABLET
+  CONSOLE
+  NETWORK_DEVICE
+  PERIPHERAL
+  OTHER
+}
+
+/// Estado físico del artículo de inventario. Habilita el inventario
+/// multipropósito: mercancía nueva y de segunda mano en el mismo catálogo.
+enum ItemCondition {
+  NEW
+  USED
+  REFURBISHED
+  DAMAGED
+  FOR_PARTS
+}
+
+/// Los 4 niveles de precio que el administrador define manualmente.
+enum PriceTier {
+  DISTRIBUTOR       // Venta a distribuidor
+  DISTRIBUTOR_MIN   // Mínimo autorizado para distribuidor
+  END_USER          // Venta a cliente final
+  END_USER_MIN      // Mínimo autorizado para cliente final
+  CUSTOM            // Precio manual autorizado por un administrador
+}
+
+enum StockMovementType {
+  PURCHASE_IN   // Entrada por compra
+  SALE_OUT      // Salida por venta
+  ORDER_OUT     // Salida por instalación en una orden de servicio
+  RETURN_IN     // Devolución del cliente
+  ADJUST_IN     // Ajuste positivo de inventario
+  ADJUST_OUT    // Ajuste negativo (merma, pérdida)
+  TRANSFER_IN
+  TRANSFER_OUT
+  WARRANTY_OUT  // Salida por reposición en garantía
+}
+
+enum SaleStatus {
+  DRAFT
+  CONFIRMED
+  PAID
+  PARTIALLY_PAID
+  CANCELLED
+  REFUNDED
+}
+
+enum PaymentMethod {
+  CASH
+  TRANSFER
+  CARD
+  CREDIT
+  MIXED
+  OTHER
+}
+
+enum WarrantyStatus {
+  ACTIVE
+  EXPIRED
+  VOID        // Anulada (mal uso, sello roto, etc.)
+  NOT_COVERED // Vendido explícitamente sin garantía
+  CLAIMED
+}
+
+enum NoteVisibility {
+  INTERNAL  // Solo personal
+  CUSTOMER  // Visible en el enlace público de seguimiento
+}
+
+enum EvidenceKind {
+  BEFORE
+  AFTER
+  INTAKE_PHOTO
+  DOCUMENT
+  OTHER
+}
+
+enum LogLevel {
+  DEBUG
+  INFO
+  WARN
+  ERROR
+  CRITICAL
+}
+
+enum HelpResourceKind {
+  LINK
+  FILE
+}
+
+enum VerificationPurpose {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+  EMAIL_CHANGE
+}
+
+// ---------------------------------------------------------------------
+//  USUARIOS, ROLES Y SEGURIDAD
+//  Solo el personal interno tiene cuenta. Los clientes consultan por
+//  enlace público sin autenticarse.
+// ---------------------------------------------------------------------
+
+model User {
+  id            String    @id @default(uuid()) @db.Uuid
+  email         String    @unique
+  passwordHash  String
+  fullName      String
+  phone         String?
+  role          UserRole  @default(TECHNICIAN)
+  isActive      Boolean   @default(true)
+
+  /// Null mientras el correo no se haya confirmado. Sin esto no hay login.
+  emailVerifiedAt DateTime?
+
+  /// Se incrementa al cambiar contraseña o al forzar cierre de sesión:
+  /// invalida de golpe todos los tokens emitidos antes.
+  tokenVersion  Int       @default(0)
+
+  /// Bloqueo temporal por intentos fallidos de acceso.
+  failedLoginAttempts Int       @default(0)
+  lockedUntil         DateTime?
+  lastLoginAt         DateTime?
+  lastLoginIp         String?
+
+  avatarUrl     String?
+  /// Comisión o metadatos libres del empleado.
+  metadata      Json?     @db.JsonB
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+
+  // --- Relaciones ---
+  refreshTokens        RefreshToken[]
+  verificationCodes    VerificationCode[]
+  auditLogs            AuditLog[]
+  errorLogs            ErrorLog[]
+
+  customersCreated     Customer[]           @relation("CustomerCreatedBy")
+  equipmentCreated     Equipment[]          @relation("EquipmentCreatedBy")
+
+  ordersAssigned       ServiceOrder[]       @relation("OrderAssignedTo")
+  ordersCreated        ServiceOrder[]       @relation("OrderCreatedBy")
+  orderNotes           OrderNote[]
+  orderEvidences       OrderEvidence[]
+  orderStatusChanges   OrderStatusHistory[]
+  orderPartsAdded      OrderPart[]
+
+  salesAsSeller        Sale[]               @relation("SaleSeller")
+  salesCreated         Sale[]               @relation("SaleCreatedBy")
+  stockMovements       StockMovement[]
+  helpResources        HelpResource[]
+  inventoryItemsCreated InventoryItem[]     @relation("ItemCreatedBy")
+
+  @@index([role, isActive])
+  @@index([email])
+  @@map("users")
+}
+
+/// Sesiones activas. Permite revocar un dispositivo concreto.
+model RefreshToken {
+  id          String    @id @default(uuid()) @db.Uuid
+  /// Identificador único del JWT (claim `jti`). Se guarda hasheado.
+  tokenHash   String    @unique
+  userId      String    @db.Uuid
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  /// Cuando se rota un refresh token, apunta al que lo reemplazó.
+  replacedById String?  @db.Uuid
+
+  userAgent   String?
+  ipAddress   String?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+/// Códigos de un solo uso enviados por correo: confirmación de cuenta
+/// y recuperación de contraseña. Se almacena solo el hash del código.
+model VerificationCode {
+  id          String              @id @default(uuid()) @db.Uuid
+  userId      String              @db.Uuid
+  user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  purpose     VerificationPurpose
+  codeHash    String
+  /// Dato auxiliar según el propósito (p. ej. el nuevo correo solicitado).
+  payload     Json?               @db.JsonB
+
+  expiresAt   DateTime
+  consumedAt  DateTime?
+  attempts    Int                 @default(0)
+  ipAddress   String?
+  createdAt   DateTime            @default(now())
+
+  @@index([userId, purpose, consumedAt])
+  @@index([expiresAt])
+  @@map("verification_codes")
+}
+
+// ---------------------------------------------------------------------
+//  CLIENTES Y SUS EQUIPOS
+// ---------------------------------------------------------------------
+
+model Customer {
+  id            String       @id @default(uuid()) @db.Uuid
+  /// Código legible para el personal: CLI-000123
+  code          String       @unique
+  type          CustomerType @default(INDIVIDUAL)
+
+  fullName      String
+  /// Razón social, si aplica.
+  companyName   String?
+  /// Documento de identidad / NIT / RUC.
+  documentId    String?
+  email         String?
+  phone         String
+  altPhone      String?
+
+  address       String?
+  city          String?
+  state         String?
+  country       String?
+  notes         String?
+
+  /// Nivel de precio por defecto al facturarle.
+  defaultPriceTier PriceTier @default(END_USER)
+  /// Datos extra sin esquema fijo (redes, contacto secundario, etc.)
+  metadata      Json?        @db.JsonB
+
+  createdById   String?      @db.Uuid
+  createdBy     User?        @relation("CustomerCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  deletedAt     DateTime?
+
+  equipment     Equipment[]
+  serviceOrders ServiceOrder[]
+  sales         Sale[]
+  warranties    Warranty[]
+
+  @@index([fullName])
+  @@index([phone])
+  @@index([documentId])
+  @@index([type, deletedAt])
+  @@map("customers")
+}
+
+/// Equipo del cliente. Es la pieza que conecta el historial: cada orden
+/// apunta a un equipo, así se ve todo lo que se le ha hecho.
+model Equipment {
+  id            String        @id @default(uuid()) @db.Uuid
+  customerId    String        @db.Uuid
+  customer      Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  type          EquipmentType @default(LAPTOP)
+  brand         String?
+  model         String?
+  serialNumber  String?
+  /// Etiqueta interna del taller pegada al equipo.
+  internalTag   String?
+
+  /// Ficha técnica libre: CPU, RAM, disco, SO, resolución…
+  specs         Json?         @db.JsonB
+  /// Accesorios que normalmente trae (cargador, maletín…).
+  accessories   Json?         @db.JsonB
+  notes         String?
+  isActive      Boolean       @default(true)
+
+  createdById   String?       @db.Uuid
+  createdBy     User?         @relation("EquipmentCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  deletedAt     DateTime?
+
+  serviceOrders ServiceOrder[]
+
+  @@index([customerId])
+  @@index([serialNumber])
+  @@index([brand, model])
+  @@map("equipment")
+}
+
+// ---------------------------------------------------------------------
+//  ÓRDENES DE SERVICIO (TICKETS)
+// ---------------------------------------------------------------------
+
+model ServiceOrder {
+  id            String        @id @default(uuid()) @db.Uuid
+  /// Número visible para cliente y tablero: ORD-2026-000045
+  orderNumber   String        @unique
+
+  /// Token opaco para el enlace público de seguimiento. Se entrega al
+  /// cliente; no se puede adivinar ni enumerar.
+  publicToken   String        @unique
+
+  customerId    String        @db.Uuid
+  customer      Customer      @relation(fields: [customerId], references: [id])
+  equipmentId   String?       @db.Uuid
+  equipment     Equipment?    @relation(fields: [equipmentId], references: [id], onDelete: SetNull)
+
+  /// Técnico responsable. Una orden NO puede cerrarse sin responsable.
+  assignedToId  String?       @db.Uuid
+  assignedTo    User?         @relation("OrderAssignedTo", fields: [assignedToId], references: [id], onDelete: SetNull)
+  assignedAt    DateTime?
+
+  createdById   String?       @db.Uuid
+  createdBy     User?         @relation("OrderCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  status        OrderStatus   @default(PENDING)
+  priority      OrderPriority @default(NORMAL)
+  serviceKind   ServiceKind   @default(HARDWARE)
+
+  /// --- Recepción del equipo ---
+  reportedProblem   String
+  /// Resumen sin datos personales. Es lo único que se muestra en el
+  /// tablero público de órdenes pendientes.
+  publicDescription String?
+  /// Accesorios recibidos con el equipo: [{nombre, cantidad, nota}]
+  intakeAccessories Json?     @db.JsonB
+  /// Estado físico/cosmético al recibir (golpes, rayones, piezas faltantes).
+  intakeCondition   String?
+  /// Observaciones dichas por el cliente al dejar el equipo.
+  customerNotes     String?
+  /// Clave/PIN de desbloqueo si el cliente la facilita. Se cifra en reposo.
+  accessCredentials String?
+  hasBackup         Boolean   @default(false)
+
+  /// --- Trabajo técnico ---
+  diagnosis       String?
+  solution        String?
+  recommendations String?
+
+  /// --- Dinero ---
+  laborCost     Decimal       @default(0) @db.Decimal(14, 2)
+  partsCost     Decimal       @default(0) @db.Decimal(14, 2)
+  discount      Decimal       @default(0) @db.Decimal(14, 2)
+  totalCost     Decimal       @default(0) @db.Decimal(14, 2)
+  currency      String        @default("USD")
+  isPaid        Boolean       @default(false)
+  paymentMethod PaymentMethod?
+
+  /// Garantía del servicio prestado (mano de obra).
+  serviceWarrantyDays Int     @default(0)
+
+  /// --- Fechas ---
+  receivedAt    DateTime      @default(now())
+  promisedAt    DateTime?
+  startedAt     DateTime?
+  completedAt   DateTime?
+  deliveredAt   DateTime?
+  cancelledAt   DateTime?
+  cancelReason  String?
+
+  /// Quién retiró el equipo y su firma digital.
+  deliveredToName String?
+  signatureUrl    String?
+
+  metadata      Json?         @db.JsonB
+
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  deletedAt     DateTime?
+
+  notes          OrderNote[]
+  evidences      OrderEvidence[]
+  parts          OrderPart[]
+  statusHistory  OrderStatusHistory[]
+  stockMovements StockMovement[]
+  warranties     Warranty[]
+
+  @@index([status, priority])
+  @@index([assignedToId, status])
+  @@index([customerId])
+  @@index([equipmentId])
+  @@index([receivedAt])
+  @@index([orderNumber])
+  @@map("service_orders")
+}
+
+/// Bitácora de cambios de estado: quién movió la orden y cuándo.
+model OrderStatusHistory {
+  id          String       @id @default(uuid()) @db.Uuid
+  orderId     String       @db.Uuid
+  order       ServiceOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  fromStatus  OrderStatus?
+  toStatus    OrderStatus
+  note        String?
+
+  changedById String?      @db.Uuid
+  changedBy   User?        @relation(fields: [changedById], references: [id], onDelete: SetNull)
+  createdAt   DateTime     @default(now())
+
+  @@index([orderId, createdAt])
+  @@map("order_status_history")
+}
+
+model OrderNote {
+  id          String         @id @default(uuid()) @db.Uuid
+  orderId     String         @db.Uuid
+  order       ServiceOrder   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  body        String
+  visibility  NoteVisibility @default(INTERNAL)
+  /// Minutos dedicados, si el técnico los registra.
+  minutesSpent Int?
+
+  authorId    String?        @db.Uuid
+  author      User?          @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  deletedAt   DateTime?
+
+  @@index([orderId, createdAt])
+  @@map("order_notes")
+}
+
+/// Evidencias antes/después. Aplica sobre todo a hardware y software.
+model OrderEvidence {
+  id           String       @id @default(uuid()) @db.Uuid
+  orderId      String       @db.Uuid
+  order        ServiceOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  kind         EvidenceKind @default(BEFORE)
+  fileUrl      String
+  thumbnailUrl String?
+  fileName     String?
+  mimeType     String?
+  sizeBytes    Int?
+  caption      String?
+  /// Si es visible para el cliente en el enlace público.
+  isPublic     Boolean      @default(false)
+
+  uploadedById String?      @db.Uuid
+  uploadedBy   User?        @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime     @default(now())
+
+  @@index([orderId, kind])
+  @@map("order_evidences")
+}
+
+/// Componentes instalados en una orden. Descuentan inventario y pueden
+/// llevar garantía propia independiente de la mano de obra.
+model OrderPart {
+  id              String         @id @default(uuid()) @db.Uuid
+  orderId         String         @db.Uuid
+  order           ServiceOrder   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  /// Null si es un componente que no se maneja en inventario.
+  inventoryItemId String?        @db.Uuid
+  inventoryItem   InventoryItem? @relation(fields: [inventoryItemId], references: [id], onDelete: SetNull)
+
+  /// Se congela el nombre y SKU al momento de instalar, por si el
+  /// artículo del catálogo cambia después.
+  description     String
+  sku             String?
+  serialNumber    String?
+  condition       ItemCondition  @default(NEW)
+
+  quantity        Int            @default(1)
+  priceTier       PriceTier      @default(END_USER)
+  unitPrice       Decimal        @db.Decimal(14, 2)
+  unitCost        Decimal        @default(0) @db.Decimal(14, 2)
+  lineTotal       Decimal        @db.Decimal(14, 2)
+
+  /// Garantía del componente instalado.
+  hasWarranty     Boolean        @default(true)
+  warrantyMonths  Int            @default(0)
+  warrantyNote    String?
+
+  addedById       String?        @db.Uuid
+  addedBy         User?          @relation(fields: [addedById], references: [id], onDelete: SetNull)
+
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  warranties      Warranty[]
+
+  @@index([orderId])
+  @@index([inventoryItemId])
+  @@map("order_parts")
+}
+
+// ---------------------------------------------------------------------
+//  INVENTARIO MULTIPROPÓSITO
+//  Un solo catálogo para mercancía nueva y de segunda mano, con los
+//  4 niveles de precio que define el administrador.
+// ---------------------------------------------------------------------
+
+model InventoryCategory {
+  id          String              @id @default(uuid()) @db.Uuid
+  name        String              @unique
+  slug        String              @unique
+  description String?
+  parentId    String?             @db.Uuid
+  parent      InventoryCategory?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children    InventoryCategory[] @relation("CategoryTree")
+
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  items       InventoryItem[]
+
+  @@map("inventory_categories")
+}
+
+model InventoryItem {
+  id            String             @id @default(uuid()) @db.Uuid
+  sku           String             @unique
+  /// Código de barras del fabricante, si lo tiene.
+  barcode       String?
+  name          String
+  description   String?
+
+  categoryId    String?            @db.Uuid
+  category      InventoryCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  brand         String?
+  model         String?
+  /// Nuevo / usado / reacondicionado: el mismo catálogo sirve para todo.
+  condition     ItemCondition      @default(NEW)
+  /// Nota del estado real cuando es de segunda mano (ciclos de batería,
+  /// salud del disco, detalles cosméticos…).
+  conditionNote String?
+
+  unit          String             @default("unidad")
+  /// true para artículos serializados uno a uno (equipos, discos).
+  trackSerial   Boolean            @default(false)
+
+  // --- Costos y los 4 precios de venta ---
+  currency           String   @default("USD")
+  costPrice          Decimal  @default(0) @db.Decimal(14, 2)
+  /// Venta a distribuidor
+  priceDistributor   Decimal  @default(0) @db.Decimal(14, 2)
+  /// Mínimo que se puede vender a distribuidor
+  priceDistributorMin Decimal @default(0) @db.Decimal(14, 2)
+  /// Venta a cliente final
+  priceEndUser       Decimal  @default(0) @db.Decimal(14, 2)
+  /// Mínimo que se puede vender a cliente final
+  priceEndUserMin    Decimal  @default(0) @db.Decimal(14, 2)
+  /// Impuesto aplicable en porcentaje (0 = exento)
+  taxRate            Decimal  @default(0) @db.Decimal(5, 2)
+
+  // --- Existencias ---
+  /// Cantidad física. Se recalcula desde StockMovement.
+  stockQty      Int                @default(0)
+  /// Unidades comprometidas en órdenes o ventas sin confirmar.
+  reservedQty   Int                @default(0)
+  reorderLevel  Int                @default(0)
+  location      String?
+  supplier      String?
+
+  /// Garantía por defecto que se ofrece al venderlo.
+  warrantyMonths Int               @default(0)
+  hasWarranty    Boolean           @default(true)
+
+  imageUrl      String?
+  /// Atributos variables por categoría: capacidad, voltaje, socket…
+  attributes    Json?              @db.JsonB
+  isActive      Boolean            @default(true)
+
+  createdById   String?            @db.Uuid
+  createdBy     User?              @relation("ItemCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  deletedAt     DateTime?
+
+  movements     StockMovement[]
+  saleItems     SaleItem[]
+  orderParts    OrderPart[]
+
+  @@index([name])
+  @@index([condition, isActive])
+  @@index([categoryId])
+  @@index([sku])
+  @@index([barcode])
+  @@map("inventory_items")
+}
+
+/// Kardex: toda entrada y salida queda registrada con su responsable.
+model StockMovement {
+  id            String            @id @default(uuid()) @db.Uuid
+  itemId        String            @db.Uuid
+  item          InventoryItem     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  type          StockMovementType
+  /// Siempre positiva; el signo lo determina el tipo de movimiento.
+  quantity      Int
+  /// Existencia resultante después de aplicar el movimiento.
+  balanceAfter  Int
+  unitCost      Decimal?          @db.Decimal(14, 2)
+
+  /// Referencia libre: número de factura de compra, guía, etc.
+  reference     String?
+  note          String?
+  serialNumbers Json?             @db.JsonB
+
+  orderId       String?           @db.Uuid
+  order         ServiceOrder?     @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  saleId        String?           @db.Uuid
+  sale          Sale?             @relation(fields: [saleId], references: [id], onDelete: SetNull)
+
+  userId        String?           @db.Uuid
+  user          User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt     DateTime          @default(now())
+
+  @@index([itemId, createdAt])
+  @@index([type, createdAt])
+  @@index([orderId])
+  @@index([saleId])
+  @@map("stock_movements")
+}
+
+// ---------------------------------------------------------------------
+//  VENTAS
+//  El vendedor se elige manualmente (puede ser técnico o vendedor), lo
+//  que alimenta la métrica por empleado.
+// ---------------------------------------------------------------------
+
+model Sale {
+  id            String         @id @default(uuid()) @db.Uuid
+  saleNumber    String         @unique
+
+  customerId    String?        @db.Uuid
+  customer      Customer?      @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  /// Nombre libre cuando es una venta de mostrador sin cliente registrado.
+  walkInName    String?
+
+  /// Empleado al que se le acredita la venta.
+  sellerId      String?        @db.Uuid
+  seller        User?          @relation("SaleSeller", fields: [sellerId], references: [id], onDelete: SetNull)
+  createdById   String?        @db.Uuid
+  createdBy     User?          @relation("SaleCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  /// Define qué columna de precio se sugiere por defecto.
+  priceTier     PriceTier      @default(END_USER)
+  status        SaleStatus     @default(DRAFT)
+  paymentMethod PaymentMethod?
+
+  currency      String         @default("USD")
+  subtotal      Decimal        @default(0) @db.Decimal(14, 2)
+  discount      Decimal        @default(0) @db.Decimal(14, 2)
+  tax           Decimal        @default(0) @db.Decimal(14, 2)
+  total         Decimal        @default(0) @db.Decimal(14, 2)
+  /// Costo total de lo vendido: permite calcular la utilidad real.
+  totalCost     Decimal        @default(0) @db.Decimal(14, 2)
+  amountPaid    Decimal        @default(0) @db.Decimal(14, 2)
+
+  notes         String?
+  metadata      Json?          @db.JsonB
+
+  soldAt        DateTime       @default(now())
+  cancelledAt   DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  deletedAt     DateTime?
+
+  items          SaleItem[]
+  stockMovements StockMovement[]
+  warranties     Warranty[]
+
+  @@index([soldAt])
+  @@index([sellerId, soldAt])
+  @@index([customerId])
+  @@index([status])
+  @@map("sales")
+}
+
+model SaleItem {
+  id              String         @id @default(uuid()) @db.Uuid
+  saleId          String         @db.Uuid
+  sale            Sale           @relation(fields: [saleId], references: [id], onDelete: Cascade)
+
+  inventoryItemId String?        @db.Uuid
+  inventoryItem   InventoryItem? @relation(fields: [inventoryItemId], references: [id], onDelete: SetNull)
+
+  /// Datos congelados al momento de la venta.
+  description     String
+  sku             String?
+  serialNumber    String?
+  condition       ItemCondition  @default(NEW)
+
+  quantity        Int            @default(1)
+  priceTier       PriceTier      @default(END_USER)
+  unitPrice       Decimal        @db.Decimal(14, 2)
+  unitCost        Decimal        @default(0) @db.Decimal(14, 2)
+  discount        Decimal        @default(0) @db.Decimal(14, 2)
+  lineTotal       Decimal        @db.Decimal(14, 2)
+
+  hasWarranty     Boolean        @default(true)
+  warrantyMonths  Int            @default(0)
+  warrantyNote    String?
+
+  createdAt       DateTime       @default(now())
+
+  warranties      Warranty[]
+
+  @@index([saleId])
+  @@index([inventoryItemId])
+  @@map("sale_items")
+}
+
+// ---------------------------------------------------------------------
+//  GARANTÍAS
+//  Registro unificado: lo que tiene garantía y lo que no, venga de una
+//  venta o de un componente instalado en una orden.
+// ---------------------------------------------------------------------
+
+model Warranty {
+  id            String         @id @default(uuid()) @db.Uuid
+  /// Código entregable al cliente: GAR-2026-000012
+  code          String         @unique
+
+  customerId    String?        @db.Uuid
+  customer      Customer?      @relation(fields: [customerId], references: [id], onDelete: SetNull)
+
+  /// Origen: venta directa, componente de una orden, o la mano de obra.
+  saleId        String?        @db.Uuid
+  sale          Sale?          @relation(fields: [saleId], references: [id], onDelete: SetNull)
+  saleItemId    String?        @db.Uuid
+  saleItem      SaleItem?      @relation(fields: [saleItemId], references: [id], onDelete: SetNull)
+  orderId       String?        @db.Uuid
+  order         ServiceOrder?  @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  orderPartId   String?        @db.Uuid
+  orderPart     OrderPart?     @relation(fields: [orderPartId], references: [id], onDelete: SetNull)
+
+  itemName      String
+  serialNumber  String?
+  condition     ItemCondition?
+
+  status        WarrantyStatus @default(ACTIVE)
+  months        Int            @default(0)
+  startsAt      DateTime       @default(now())
+  endsAt        DateTime?
+  voidReason    String?
+  claimedAt     DateTime?
+  claimNote     String?
+
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([customerId])
+  @@index([status, endsAt])
+  @@index([serialNumber])
+  @@map("warranties")
+}
+
+// ---------------------------------------------------------------------
+//  AUDITORÍA Y ERRORES
+// ---------------------------------------------------------------------
+
+/// Quién hizo qué, sobre qué registro y con qué valores. Append-only.
+model AuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+
+  actorId     String?  @db.Uuid
+  actor       User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  /// Se copia el correo y rol por si el usuario se elimina después.
+  actorEmail  String?
+  actorRole   String?
+
+  /// Verbo del dominio: order.status_changed, inventory.price_updated…
+  action      String
+  entity      String
+  entityId    String?
+  /// Resumen legible para la pantalla de auditoría.
+  summary     String?
+
+  /// Estado antes y después. Los campos sensibles se enmascaran.
+  before      Json?    @db.JsonB
+  after       Json?    @db.JsonB
+  /// Solo las claves que cambiaron, para filtrar rápido.
+  changedFields String[]
+
+  ipAddress   String?
+  userAgent   String?
+  requestId   String?
+  createdAt   DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+/// Errores críticos: caídas de base de datos, fallos de servidor y
+/// cualquier excepción no controlada, con módulo y usuario afectado.
+model ErrorLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  level       LogLevel @default(ERROR)
+  /// Módulo donde ocurrió: orders, inventory, auth, mail, database…
+  module      String
+  message     String
+  stack       String?
+  /// Código interno o de driver (p. ej. P2002, ECONNREFUSED).
+  code        String?
+
+  userId      String?  @db.Uuid
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userEmail   String?
+
+  path        String?
+  method      String?
+  statusCode  Int?
+  requestId   String?
+  ipAddress   String?
+  /// Cuerpo saneado de la petición y metadatos útiles para reproducir.
+  context     Json?    @db.JsonB
+
+  /// Agrupa ocurrencias idénticas en lugar de llenar la tabla.
+  fingerprint String?
+  occurrences Int      @default(1)
+  lastSeenAt  DateTime @default(now())
+
+  resolvedAt  DateTime?
+  resolvedBy  String?
+  resolution  String?
+
+  createdAt   DateTime @default(now())
+
+  @@index([level, createdAt])
+  @@index([module, createdAt])
+  @@index([fingerprint])
+  @@index([resolvedAt])
+  @@map("error_logs")
+}
+
+// ---------------------------------------------------------------------
+//  CENTRO DE AYUDA / DOCUMENTACIÓN
+//  Enlaces y archivos de descarga que suben técnicos o administradores,
+//  para no tener que buscar la documentación en el navegador.
+// ---------------------------------------------------------------------
+
+model HelpCategory {
+  id          String         @id @default(uuid()) @db.Uuid
+  name        String         @unique
+  slug        String         @unique
+  description String?
+  icon        String?
+  sortOrder   Int            @default(0)
+
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  resources   HelpResource[]
+
+  @@map("help_categories")
+}
+
+model HelpResource {
+  id          String           @id @default(uuid()) @db.Uuid
+  kind        HelpResourceKind @default(LINK)
+
+  title       String
+  description String?
+  /// URL externa cuando kind = LINK.
+  url         String?
+  /// Archivo subido cuando kind = FILE.
+  fileUrl     String?
+  fileName    String?
+  mimeType    String?
+  sizeBytes   Int?
+
+  categoryId  String?          @db.Uuid
+  category    HelpCategory?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  tags        String[]
+
+  /// Credenciales compartidas del portal del fabricante, si aplica.
+  /// Se cifran en reposo y solo las ve el personal autorizado.
+  sharedLogin Json?            @db.JsonB
+
+  isPinned    Boolean          @default(false)
+  isActive    Boolean          @default(true)
+  clicks      Int              @default(0)
+
+  createdById String?          @db.Uuid
+  createdBy   User?            @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  deletedAt   DateTime?
+
+  @@index([categoryId, isActive])
+  @@index([title])
+  @@map("help_resources")
+}
+
+// ---------------------------------------------------------------------
+//  CONFIGURACIÓN Y CONTADORES
+// ---------------------------------------------------------------------
+
+/// Ajustes editables desde la interfaz: datos de la empresa para los
+/// documentos exportables, impuestos, textos de garantía…
+model Setting {
+  key         String   @id
+  value       Json     @db.JsonB
+  description String?
+  /// true si puede leerse sin autenticación (p. ej. nombre del taller
+  /// en el enlace público de seguimiento).
+  isPublic    Boolean  @default(false)
+  updatedAt   DateTime @updatedAt
+
+  @@map("settings")
+}
+
+/// Secuencias por año para los números legibles (órdenes, ventas,
+/// clientes, garantías). Se actualiza dentro de una transacción.
+model Counter {
+  id        String   @id
+  prefix    String
+  year      Int
+  value     Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@unique([prefix, year])
+  @@map("counters")
+}

@@ -1,0 +1,39 @@
+{
+  "compilerOptions": {
+    "module": "commonjs",
+    "declaration": true,
+    "removeComments": true,
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "allowSyntheticDefaultImports": true,
+    "esModuleInterop": true,
+    "target": "ES2022",
+    "sourceMap": true,
+    "outDir": "./dist",
+    // `rootDir` fija la raíz de la salida en `src`, de modo que el
+    // compilado queda en `dist/main.js`. Sin esto, incluir cualquier
+    // archivo fuera de `src` desplaza la raíz y el punto de entrada
+    // termina en `dist/src/main.js`, donde Nest no lo encuentra.
+    "rootDir": "./src",
+    "baseUrl": "./",
+    "paths": {
+      "src/*": ["src/*"]
+    },
+    // Sin caché incremental: `nest-cli` borra `dist` en cada arranque en
+    // modo watch, y una caché que cree que todo sigue al día deja la
+    // carpeta vacía — el proceso compila «sin errores» y luego no
+    // encuentra el punto de entrada. El proyecto compila en segundos,
+    // así que la caché no aporta nada frente a ese riesgo.
+    "incremental": false,
+    "skipLibCheck": true,
+    "strict": true,
+    "strictNullChecks": true,
+    "strictPropertyInitialization": false,
+    "noImplicitAny": true,
+    "forceConsistentCasingInFileNames": true,
+    "noFallthroughCasesInSwitch": true,
+    "resolveJsonModule": true
+  },
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist", "test"]
+}

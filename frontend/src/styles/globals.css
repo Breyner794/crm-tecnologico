@@ -1,0 +1,175 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 222 47% 11%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+
+    --primary: 221 83% 53%;
+    --primary-foreground: 210 40% 98%;
+
+    --secondary: 210 40% 96%;
+    --secondary-foreground: 222 47% 11%;
+
+    --muted: 210 40% 96%;
+    --muted-foreground: 215 16% 47%;
+
+    --accent: 210 40% 96%;
+    --accent-foreground: 222 47% 11%;
+
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 214 32% 91%;
+    --input: 214 32% 91%;
+    --ring: 221 83% 53%;
+
+    --radius: 0.625rem;
+
+    /* Estados de las órdenes. El verde queda para "entregada" y el
+       ámbar para todo lo que implica espera, de modo que el tablero se
+       lea de un vistazo desde lejos. */
+    --status-pending: 215 16% 47%;
+    --status-progress: 221 83% 53%;
+    --status-waiting: 32 95% 44%;
+    --status-testing: 262 83% 58%;
+    --status-done: 142 71% 45%;
+    --status-delivered: 142 64% 24%;
+    --status-cancelled: 0 72% 51%;
+  }
+
+  .dark {
+    --background: 222 47% 7%;
+    --foreground: 210 40% 96%;
+
+    --card: 222 44% 10%;
+    --card-foreground: 210 40% 96%;
+
+    --popover: 222 44% 10%;
+    --popover-foreground: 210 40% 96%;
+
+    --primary: 217 91% 60%;
+    --primary-foreground: 222 47% 11%;
+
+    --secondary: 217 33% 17%;
+    --secondary-foreground: 210 40% 96%;
+
+    --muted: 217 33% 17%;
+    --muted-foreground: 215 20% 65%;
+
+    --accent: 217 33% 17%;
+    --accent-foreground: 210 40% 96%;
+
+    --destructive: 0 63% 48%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 217 33% 20%;
+    --input: 217 33% 20%;
+    --ring: 217 91% 60%;
+
+    --status-pending: 215 20% 65%;
+    --status-progress: 217 91% 60%;
+    --status-waiting: 38 92% 50%;
+    --status-testing: 258 90% 66%;
+    --status-done: 142 69% 58%;
+    --status-delivered: 142 60% 42%;
+    --status-cancelled: 0 63% 58%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings:
+      'rlig' 1,
+      'calt' 1;
+  }
+
+  /* Tipografía ligeramente más apretada en los títulos: la interfaz
+     muestra muchas tablas y conviene ganar espacio vertical. */
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply tracking-tight;
+  }
+
+  /* Barras de desplazamiento discretas, que no compitan con los datos. */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply rounded-full bg-border;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-muted-foreground/40;
+  }
+
+  /* Foco visible siempre: el personal del taller usa mucho el teclado. */
+  :focus-visible {
+    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+}
+
+@layer components {
+  /* Número de orden: siempre monoespaciado para que se lea y se dicte
+     por teléfono sin confusiones. */
+  .order-number {
+    @apply font-mono text-sm font-semibold tracking-tight;
+  }
+
+  /* Celdas de importes: alineadas a la derecha y con cifras de ancho
+     fijo, para poder comparar columnas de un vistazo. */
+  .money {
+    @apply text-right font-mono tabular-nums;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
+
+/* --- Pantalla del tablero de pendientes ---
+   Se proyecta en un televisor del local, así que necesita tipografía
+   mucho más grande y nada de elementos interactivos. */
+@media (min-width: 1280px) {
+  .board-screen {
+    font-size: 1.125rem;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: white;
+  }
+}

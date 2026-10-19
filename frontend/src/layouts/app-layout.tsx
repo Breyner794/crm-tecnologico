@@ -1,0 +1,244 @@
+import { useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import {
+  ChevronDown,
+  LogOut,
+  Menu,
+  Moon,
+  Search,
+  Sun,
+  User as UserIcon,
+  Wrench,
+  X,
+} from 'lucide-react';
+
+import { useAuthStore } from '@/stores/auth-store';
+import { navigationFor } from '@/routes/navigation';
+import { useTheme } from '@/hooks/use-theme';
+import { cn, initials } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { Avatar, AvatarFallback, Separator, Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/primitives';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { GlobalSearch } from '@/components/shared/global-search';
+
+const NOMBRE_APP = import.meta.env.VITE_APP_NAME ?? 'CRM Tecnológico';
+
+export function AppLayout() {
+  const user = useAuthStore((estado) => estado.user);
+  const logout = useAuthStore((estado) => estado.logout);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { resolvedTheme, toggle } = useTheme();
+
+  const [menuAbierto, setMenuAbierto] = useState(false);
+  const [buscadorAbierto, setBuscadorAbierto] = useState(false);
+
+  if (!user) return null;
+
+  const secciones = navigationFor(user.role);
+  const esAdmin = user.role === 'ADMIN';
+
+  const cerrarSesion = async () => {
+    await logout();
+    navigate('/entrar', { replace: true });
+  };
+
+  return (
+    <div className="flex min-h-screen bg-muted/30">
+      {/* ================= Menú lateral ================= */}
+
+      <aside
+        className={cn(
+          'fixed inset-y-0 left-0 z-40 flex w-60 flex-col border-r bg-background transition-transform lg:static lg:translate-x-0',
+          menuAbierto ? 'translate-x-0' : '-translate-x-full',
+        )}
+      >
+        <div className="flex h-14 items-center justify-between gap-2 border-b px-4">
+          <Link to="/" className="flex min-w-0 items-center gap-2.5">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary">
+              <Wrench className="size-4 text-primary-foreground" />
+            </div>
+            <span className="truncate text-sm font-semibold">{NOMBRE_APP}</span>
+          </Link>
+
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="lg:hidden"
+            onClick={() => setMenuAbierto(false)}
+            aria-label="Cerrar menú"
+          >
+            <X />
+          </Button>
+        </div>
+
+        <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+          {secciones.map((seccion) => (
+            <div key={seccion.label} className="space-y-1">
+              <p className="px-2 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
+                {seccion.label}
+              </p>
+
+              {seccion.items.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  onClick={() => setMenuAbierto(false)}
+                  className={({ isActive }) =>
+                    cn(
+                      'flex items-center gap-2.5 rounded-md px-2 py-2 text-sm font-medium transition-colors',
+                      isActive
+                        ? 'bg-primary/10 text-primary'
+                        : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                    )
+                  }
+                >
+                  <item.icon className="size-4 shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </NavLink>
+              ))}
+            </div>
+          ))}
+        </nav>
+
+        {/*
+          Nota para el técnico: deja claro por qué ve un menú corto, en
+          lugar de dar la impresión de que la aplicación está incompleta.
+        */}
+        {!esAdmin && (
+          <div className="border-t p-3">
+            <p className="rounded-md bg-muted/60 p-2.5 text-2xs leading-relaxed text-muted-foreground">
+              Tu rol de técnico da acceso a las órdenes y a la documentación. El resto de
+              secciones las administra el encargado.
+            </p>
+          </div>
+        )}
+      </aside>
+
+      {/* Fondo oscuro del menú en pantallas pequeñas */}
+      {menuAbierto && (
+        <div
+          className="fixed inset-0 z-30 bg-black/50 lg:hidden"
+          onClick={() => setMenuAbierto(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* ================= Contenido ================= */}
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="lg:hidden"
+            onClick={() => setMenuAbierto(true)}
+            aria-label="Abrir menú"
+          >
+            <Menu />
+          </Button>
+
+          {/* La búsqueda global es del administrador: recorre clientes,
+              órdenes e inventario, y el técnico no entra a esas secciones. */}
+          {esAdmin && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setBuscadorAbierto(true)}
+              className="h-8 gap-2 text-muted-foreground sm:w-64 sm:justify-start"
+            >
+              <Search className="size-3.5" />
+              <span className="hidden sm:inline">Buscar…</span>
+              <kbd className="ml-auto hidden rounded border bg-muted px-1.5 text-2xs font-medium sm:inline">
+                Ctrl K
+              </kbd>
+            </Button>
+          )}
+
+          <div className="ml-auto flex items-center gap-1">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={toggle}
+                  aria-label="Cambiar tema"
+                >
+                  {resolvedTheme === 'dark' ? <Sun /> : <Moon />}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                Cambiar a tema {resolvedTheme === 'dark' ? 'claro' : 'oscuro'}
+              </TooltipContent>
+            </Tooltip>
+
+            <Separator orientation="vertical" className="mx-1 h-6" />
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="sm" className="gap-2 px-2">
+                  <Avatar className="size-7">
+                    <AvatarFallback className="bg-primary/10 text-primary">
+                      {initials(user.fullName)}
+                    </AvatarFallback>
+                  </Avatar>
+
+                  <div className="hidden text-left sm:block">
+                    <p className="max-w-[150px] truncate text-xs font-medium leading-tight">
+                      {user.fullName}
+                    </p>
+                    <p className="text-2xs text-muted-foreground">
+                      {esAdmin ? 'Administrador' : 'Técnico'}
+                    </p>
+                  </div>
+
+                  <ChevronDown className="hidden size-3.5 text-muted-foreground sm:block" />
+                </Button>
+              </DropdownMenuTrigger>
+
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel className="font-normal">
+                  <p className="truncate text-sm font-medium text-foreground">
+                    {user.fullName}
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+                </DropdownMenuLabel>
+
+                <DropdownMenuSeparator />
+
+                <DropdownMenuItem onSelect={() => navigate('/perfil')}>
+                  <UserIcon />
+                  Mi perfil y seguridad
+                </DropdownMenuItem>
+
+                <DropdownMenuSeparator />
+
+                <DropdownMenuItem destructive onSelect={cerrarSesion}>
+                  <LogOut />
+                  Cerrar sesión
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </header>
+
+        <main className="flex-1 px-4 py-6 sm:px-6" key={location.pathname}>
+          <div className="mx-auto w-full max-w-[1400px] animate-fade-in">
+            <Outlet />
+          </div>
+        </main>
+      </div>
+
+      {esAdmin && (
+        <GlobalSearch open={buscadorAbierto} onOpenChange={setBuscadorAbierto} />
+      )}
+    </div>
+  );
+}

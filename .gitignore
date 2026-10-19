@@ -1,0 +1,91 @@
+# ---- Dependencias ----
+node_modules/
+.pnp
+.pnp.js
+.yarn/
+jspm_packages/
+
+# ---- Variables de entorno (NUNCA subir) ----
+.env
+.env.local
+.env.*.local
+.env.development
+.env.production
+.env.staging
+*.env
+!.env.example
+!*.env.example
+
+# ---- Builds ----
+dist/
+build/
+out/
+.next/
+.turbo/
+*.tsbuildinfo
+
+# ---- Logs ----
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# ---- Testing / cobertura ----
+coverage/
+.nyc_output/
+*.lcov
+
+# ---- Caches ----
+.cache/
+.eslintcache
+.parcel-cache/
+.vite/
+.rollup.cache/
+
+# ---- Uploads y almacenamiento local ----
+storage/
+uploads/
+!storage/.gitkeep
+!uploads/.gitkeep
+
+# ---- Base de datos local / volúmenes Docker ----
+.docker-data/
+pgdata/
+redisdata/
+meilidata/
+*.sqlite
+*.sqlite3
+*.db
+
+# ---- Claves y certificados ----
+*.pem
+*.key
+*.crt
+*.p12
+!**/fixtures/*.pem
+secrets/
+
+# ---- Editores / SO ----
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.recommended.json
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- Prisma ----
+backend/prisma/migrations/dev.db*
+backend/prisma/*.db
+
+# ---- Temporales ----
+tmp/
+temp/
+*.tmp
+*.bak
+*.orig

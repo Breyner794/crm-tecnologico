@@ -1,0 +1,17 @@
+{
+  // Verificación de tipos de todo el proyecto, incluida la semilla.
+  //
+  // La semilla se ejecuta con ts-node en modo `--transpile-only`, así que
+  // sin esta configuración sus errores de tipo no saldrían a la luz hasta
+  // que fallara en ejecución. No se usa para compilar: solo comprueba.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "./",
+    // Sin caché incremental: un `--noEmit` que deja su `.tsbuildinfo`
+    // hace creer al compilado posterior que ya está todo al día, y
+    // `nest build` termina sin emitir nada y sin dar error.
+    "incremental": false
+  },
+  "include": ["src/**/*", "prisma/**/*"]
+}
