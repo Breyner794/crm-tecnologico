@@ -1,0 +1,200 @@
+# =====================================================================
+#  CRM Tecnológico — despliegue de producción (Dokploy)
+#
+#  Diferencias frente al docker-compose.yml de desarrollo:
+#    · Ningún servicio publica puertos en el host. Postgres, Redis y
+#      Meilisearch solo son accesibles desde la red interna; al
+#      exterior se expone únicamente el frontend, y lo hace Traefik.
+#    · Se construyen las imágenes del backend y del frontend.
+#    · Los secretos no tienen valores por omisión: si falta uno, el
+#      despliegue se detiene en vez de arrancar con algo inseguro.
+#
+#  Uso en Dokploy: tipo de aplicación «Docker Compose», archivo
+#  `docker-compose.prod.yml`, y las variables en la pestaña Environment.
+# =====================================================================
+
+services:
+  # -------------------------------------------------------------------
+  #  Datos
+  # -------------------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-crm_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-crm_tecnologico}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+      TZ: ${TZ:-America/Bogota}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-crm_admin} -d ${POSTGRES_DB:-crm_tecnologico}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [crm-net]
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: >
+      redis-server
+      --requirepass ${REDIS_PASSWORD:?Falta REDIS_PASSWORD}
+      --appendonly yes
+      --maxmemory-policy noeviction
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [crm-net]
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.11
+    restart: unless-stopped
+    environment:
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:?Falta MEILI_MASTER_KEY}
+      # En producción Meilisearch exige la clave maestra en todas las
+      # peticiones y desactiva su panel web.
+      MEILI_ENV: production
+      MEILI_NO_ANALYTICS: "true"
+    volumes:
+      - meilidata:/meili_data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:7700/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [crm-net]
+
+  # -------------------------------------------------------------------
+  #  API
+  # -------------------------------------------------------------------
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      API_PREFIX: api
+      TZ: ${TZ:-America/Bogota}
+
+      # El host es el nombre del servicio, no localhost: dentro de la
+      # red de Docker cada contenedor resuelve a los demás por su nombre.
+      # Entre comillas: la contraseña puede traer caracteres que YAML
+      # interpretaría. Si lleva @ : / ? & # hay que escribirla ya
+      # codificada para URL en POSTGRES_PASSWORD.
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-crm_admin}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-crm_tecnologico}?schema=public&connection_limit=10"
+
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      REDIS_DB: 0
+
+      MEILI_HOST: http://meilisearch:7700
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY}
+      SEARCH_ENABLED: ${SEARCH_ENABLED:-true}
+
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Falta JWT_ACCESS_SECRET}
+      JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Falta JWT_REFRESH_SECRET}
+      JWT_REFRESH_TTL: ${JWT_REFRESH_TTL:-7d}
+      JWT_ISSUER: ${JWT_ISSUER:-crm-tecnologico}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-crm-tecnologico-web}
+
+      PUBLIC_LINK_SECRET: ${PUBLIC_LINK_SECRET:?Falta PUBLIC_LINK_SECRET}
+      PUBLIC_LINK_TTL_DAYS: ${PUBLIC_LINK_TTL_DAYS:-180}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Falta ENCRYPTION_KEY}
+
+      MAX_LOGIN_ATTEMPTS: ${MAX_LOGIN_ATTEMPTS:-5}
+      LOCKOUT_MINUTES: ${LOCKOUT_MINUTES:-15}
+      PASSWORD_MIN_LENGTH: ${PASSWORD_MIN_LENGTH:-10}
+      THROTTLE_TTL_SECONDS: ${THROTTLE_TTL_SECONDS:-60}
+      THROTTLE_LIMIT: ${THROTTLE_LIMIT:-120}
+
+      # Un solo origen: el dominio público. El navegador habla con
+      # nginx, que reenvía /api/ a este servicio.
+      CORS_ORIGINS: ${PUBLIC_URL:?Falta PUBLIC_URL (ej. https://crm.tudominio.com)}
+      FRONTEND_URL: ${PUBLIC_URL}
+      PUBLIC_TRACKING_URL: ${PUBLIC_URL}/seguimiento
+      PUBLIC_FILES_BASE_URL: ${PUBLIC_URL}/api/v1/files
+
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:-}
+      BREVO_SENDER_NAME: ${BREVO_SENDER_NAME:-CRM Tecnologico}
+      ADMIN_NOTIFICATION_EMAIL: ${ADMIN_NOTIFICATION_EMAIL:-}
+      MAIL_ENABLED: ${MAIL_ENABLED:-false}
+
+      STORAGE_DRIVER: local
+      STORAGE_LOCAL_PATH: /app/storage
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-15}
+
+      COMPANY_NAME: ${COMPANY_NAME:-Mi Taller Tecnologico}
+      COMPANY_DOCUMENT_ID: ${COMPANY_DOCUMENT_ID:-}
+      COMPANY_ADDRESS: ${COMPANY_ADDRESS:-}
+      COMPANY_PHONE: ${COMPANY_PHONE:-}
+      COMPANY_EMAIL: ${COMPANY_EMAIL:-}
+      DEFAULT_CURRENCY: ${DEFAULT_CURRENCY:-COP}
+      DEFAULT_TAX_RATE: ${DEFAULT_TAX_RATE:-0}
+
+      # Ponlo en true SOLO para el primer despliegue: crea el usuario
+      # administrador y los catálogos base. Después vuélvelo a false.
+      RUN_SEED: ${RUN_SEED:-false}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+      SEED_ADMIN_NAME: ${SEED_ADMIN_NAME:-Administrador}
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-false}
+    volumes:
+      # Las evidencias y documentos subidos sobreviven a los redespliegues.
+      - storage:/app/storage
+    expose:
+      - "4000"
+    networks: [crm-net]
+
+  # -------------------------------------------------------------------
+  #  Frontend + pasarela
+  # -------------------------------------------------------------------
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # Relativa: el frontend pide /api/v1 a su propio origen y nginx
+        # lo reenvía al backend. Así la imagen sirve para cualquier dominio.
+        VITE_API_URL: /api/v1
+        VITE_APP_NAME: ${VITE_APP_NAME:-CRM Tecnológico}
+        VITE_CURRENCY: ${DEFAULT_CURRENCY:-COP}
+        VITE_BOARD_REFRESH_SECONDS: ${VITE_BOARD_REFRESH_SECONDS:-30}
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      BACKEND_HOST: backend:4000
+    expose:
+      - "80"
+    # Este es el único servicio que Traefik debe alcanzar: en Dokploy,
+    # pestaña Domains → servicio `frontend`, puerto 80.
+    networks: [crm-net, dokploy-network]
+
+volumes:
+  pgdata:
+  redisdata:
+  meilidata:
+  storage:
+
+networks:
+  crm-net:
+    driver: bridge
+  # La crea Dokploy al instalarse; es por donde Traefik enruta el tráfico.
+  dokploy-network:
+    external: true

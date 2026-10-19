@@ -1,0 +1,21 @@
+# Contexto de build del frontend.
+
+node_modules/
+dist/
+
+# Las variables VITE_ se pasan como build args, no desde un archivo:
+# así la imagen no queda atada a un entorno concreto.
+.env
+.env.*
+!.env.example
+
+*.log
+logs/
+*.tsbuildinfo
+.eslintcache
+.vite/
+
+.vscode/
+.idea/
+Dockerfile
+.dockerignore

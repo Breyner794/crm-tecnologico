@@ -15,9 +15,13 @@ jspm_packages/
 *.env
 !.env.example
 !*.env.example
+# El patrón de arriba no cubre este nombre: la plantilla de producción
+# no lleva secretos y debe viajar en el repositorio.
+!.env.production.example
 
 # ---- Builds ----
 dist/
+dist-seed/
 build/
 out/
 .next/

@@ -1,0 +1,18 @@
+# =====================================================================
+#  Sobreescritura para probar el stack de producción en el equipo local
+#
+#  Solo publica el puerto del frontend: en el servidor ese puerto no se
+#  abre porque es Traefik quien enruta el tráfico.
+#
+#  No se llama `docker-compose.override.yml` a propósito: ese nombre lo
+#  aplicaría Docker automáticamente al compose de desarrollo.
+#
+#  Uso:
+#    docker compose -f docker-compose.prod.yml -f docker-compose.local-prod.yml \
+#      --env-file .env.production up -d --build
+# =====================================================================
+
+services:
+  frontend:
+    ports:
+      - "8080:80"

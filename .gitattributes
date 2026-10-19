@@ -1,0 +1,33 @@
+# =====================================================================
+#  Normalización de saltos de línea
+#
+#  Se desarrolla en Windows y se ejecuta en contenedores Linux. Los
+#  archivos que interpreta un shell dentro del contenedor tienen que
+#  llegar con LF: con CRLF, `/bin/sh` falla con un `^M: not found` que
+#  no dice nada sobre su causa real.
+# =====================================================================
+
+# Por omisión, Git decide y normaliza a LF en el repositorio.
+* text=auto
+
+# Estos SIEMPRE con LF, sin importar la configuración de cada máquina.
+*.sh              text eol=lf
+Dockerfile        text eol=lf
+*.dockerfile      text eol=lf
+.dockerignore     text eol=lf
+nginx.conf        text eol=lf
+*.yml             text eol=lf
+*.yaml            text eol=lf
+.env.example      text eol=lf
+*.env.example     text eol=lf
+
+# Binarios: que Git no los toque.
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.pdf  binary
+*.woff binary
+*.woff2 binary
+*.ttf  binary

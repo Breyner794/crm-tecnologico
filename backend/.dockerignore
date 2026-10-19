@@ -1,0 +1,33 @@
+# Contexto de build del backend. Todo lo que no entre aquí acelera la
+# construcción y evita filtrar secretos dentro de la imagen.
+
+node_modules/
+dist/
+coverage/
+.nyc_output/
+
+# Variables reales: se inyectan como variables de entorno del contenedor,
+# nunca se copian a la imagen.
+.env
+.env.*
+!.env.example
+
+# Datos locales y subidas de desarrollo: en producción van en un volumen.
+storage/
+uploads/
+tmp/
+temp/
+
+*.log
+logs/
+*.tsbuildinfo
+.eslintcache
+
+# Herramientas de desarrollo
+.vscode/
+.idea/
+test/
+**/*.spec.ts
+Dockerfile
+.dockerignore
+dist-seed/
