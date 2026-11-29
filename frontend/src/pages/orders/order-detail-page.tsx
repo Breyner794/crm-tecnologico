@@ -57,6 +57,7 @@ import { StatusChangeDialog } from '@/components/orders/status-change-dialog';
 import { DeliverOrderDialog } from '@/components/orders/deliver-order-dialog';
 import { CancelOrderDialog } from '@/components/orders/cancel-order-dialog';
 import { LinkEquipmentDialog } from '@/components/orders/link-equipment-dialog';
+import { EquipmentSpecs } from '@/components/customers/equipment-specs';
 import { OrderPartsSection } from '@/components/orders/order-parts-section';
 import { OrderEvidenceSection } from '@/components/orders/order-evidence-section';
 import { OrderNotesSection } from '@/components/orders/order-notes-section';
@@ -696,13 +697,8 @@ export function OrderDetailPage() {
                   )}
 
                   {orden.equipment.specs && (
-                    <div className="space-y-1 border-t pt-3">
-                      {Object.entries(orden.equipment.specs).map(([clave, valor]) => (
-                        <div key={clave} className="flex justify-between gap-2 text-xs">
-                          <span className="capitalize text-muted-foreground">{clave}</span>
-                          <span className="font-medium">{String(valor)}</span>
-                        </div>
-                      ))}
+                    <div className="border-t pt-3">
+                      <EquipmentSpecs specs={orden.equipment.specs} vacio="" />
                     </div>
                   )}
                 </>

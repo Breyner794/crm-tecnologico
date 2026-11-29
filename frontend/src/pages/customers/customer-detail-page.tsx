@@ -1,19 +1,27 @@
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Archive,
+  ArchiveRestore,
   ArrowLeft,
   ClipboardList,
+  Eye,
   Laptop,
   Mail,
   MapPin,
+  Pencil,
   Phone,
   Plus,
+  RotateCcw,
   ShieldCheck,
   ShoppingCart,
+  Trash2,
   Users,
 } from 'lucide-react';
+import { toast } from 'sonner';
 
-import { customersApi, documentsApi } from '@/api';
+import { customersApi, documentsApi, equipmentApi } from '@/api';
 import { queryKeys } from '@/lib/query-client';
 import { formatDate, formatMoney, MONEDA } from '@/lib/utils';
 import {
@@ -34,12 +42,17 @@ import {
   WarrantyStatusBadge,
 } from '@/components/shared/status-badge';
 import { EquipmentDialog } from '@/components/customers/equipment-dialog';
+import { EquipmentDetailDialog } from '@/components/customers/equipment-detail-dialog';
+import { EquipmentSpecs } from '@/components/customers/equipment-specs';
+import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { WhatsAppButton, useDatosTaller } from '@/components/shared/whatsapp-button';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
+  Label,
   Separator,
+  Switch,
   Tabs,
   TabsContent,
   TabsList,
@@ -53,7 +66,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import type { EquipmentType } from '@/types';
+import type { Equipment, EquipmentType } from '@/types';
 
 /**
  * Ficha del cliente.
@@ -79,6 +92,53 @@ export function CustomerDetailPage() {
   });
 
   const taller = useDatosTaller();
+  const queryClient = useQueryClient();
+
+  // Los equipos dados de baja no vienen en el historial del cliente, que
+  // filtra por `deletedAt`. Se piden aparte solo cuando hacen falta: es
+  // la única forma de deshacer una baja equivocada.
+  const [verBajas, setVerBajas] = useState(false);
+
+  const { data: equiposConBajas, isLoading: cargandoBajas } = useQuery({
+    queryKey: ['equipment', 'customer', id, 'con-bajas'],
+    queryFn: () => equipmentApi.list({ customerId: id, includeDeleted: true, limit: 200 }),
+    enabled: verBajas && Boolean(id),
+  });
+
+  const invalidarEquipos = () => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.customers.history(id) });
+    void queryClient.invalidateQueries({ queryKey: ['equipment'] });
+  };
+
+  const archivar = useMutation({
+    mutationFn: (equipo: Equipment) =>
+      equipmentApi.update(equipo.id, { isActive: !equipo.isActive }),
+    onSuccess: (equipo) => {
+      toast.success(
+        equipo.isActive
+          ? 'Equipo reactivado: vuelve a aparecer al abrir órdenes.'
+          : 'Equipo archivado: deja de ofrecerse al abrir órdenes, y su historial se conserva.',
+      );
+      invalidarEquipos();
+    },
+  });
+
+  const darDeBaja = useMutation({
+    mutationFn: (equipoId: string) => equipmentApi.remove(equipoId),
+    onSuccess: () => {
+      toast.success('Equipo dado de baja. Puedes recuperarlo desde «Ver los dados de baja».');
+      invalidarEquipos();
+    },
+  });
+
+  const restaurar = useMutation({
+    mutationFn: (equipoId: string) => equipmentApi.restore(equipoId),
+    onSuccess: () => {
+      toast.success('Equipo restaurado.');
+      invalidarEquipos();
+    },
+  });
+
 
   if (isLoading) return <SectionLoader message="Cargando la ficha del cliente…" />;
 
@@ -98,6 +158,12 @@ export function CustomerDetailPage() {
   }
 
   const moneda = MONEDA;
+
+  // Con el interruptor encendido la lista viene del endpoint de equipos,
+  // que sí entrega los dados de baja.
+  const equipos: Equipment[] = verBajas
+    ? (equiposConBajas?.data ?? [])
+    : (data.equipment as Equipment[]);
 
   const gastoEnReparaciones = data.orders
     .filter((orden) => orden.deliveredAt)
@@ -265,7 +331,32 @@ export function CustomerDetailPage() {
         <TabsContent value="equipos">
           <Card>
             <CardContent className="p-0">
-              {data.equipment.length === 0 ? (
+              {/*
+                El interruptor abre la única puerta de vuelta: una baja no
+                borra nada, pero el equipo desaparece de esta lista y sin
+                esto no habría forma de recuperarlo desde la aplicación.
+              */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5">
+                <p className="text-xs text-muted-foreground">
+                  {equipos.length} equipo{equipos.length === 1 ? '' : 's'}
+                  {verBajas && ' (incluidos los dados de baja)'}
+                </p>
+
+                <div className="flex items-center gap-2">
+                  <Switch
+                    id="ver-equipos-de-baja"
+                    checked={verBajas}
+                    onCheckedChange={setVerBajas}
+                  />
+                  <Label htmlFor="ver-equipos-de-baja" className="text-xs font-normal">
+                    Ver los dados de baja
+                  </Label>
+                </div>
+              </div>
+
+              {verBajas && cargandoBajas ? (
+                <SectionLoader message="Cargando los equipos…" />
+              ) : equipos.length === 0 ? (
                 <EmptyState
                   icon={Laptop}
                   title="Sin equipos registrados"
@@ -273,6 +364,7 @@ export function CustomerDetailPage() {
                   action={
                     <EquipmentDialog
                       customerId={cliente.id}
+                      onSaved={invalidarEquipos}
                       trigger={
                         <Button size="sm" variant="outline">
                           <Laptop />
@@ -292,59 +384,162 @@ export function CustomerDetailPage() {
                       <TableHead>Ficha técnica</TableHead>
                       <TableHead className="text-center">Órdenes</TableHead>
                       <TableHead>Registrado</TableHead>
+                      <TableHead className="text-right">Acciones</TableHead>
                     </TableRow>
                   </TableHeader>
 
                   <TableBody>
-                    {data.equipment.map((equipo) => (
-                      <TableRow key={equipo.id}>
-                        <TableCell>
-                          <p className="text-sm font-medium">
-                            {[equipo.brand, equipo.model].filter(Boolean).join(' ') ||
-                              ETIQUETAS_TIPO_EQUIPO[equipo.type]}
-                          </p>
-                          {equipo.internalTag && (
-                            <p className="text-2xs text-muted-foreground">
-                              etiqueta {equipo.internalTag}
-                            </p>
-                          )}
-                        </TableCell>
+                    {equipos.map((equipo) => {
+                      const dadoDeBaja = Boolean(equipo.deletedAt);
+                      const ordenes = equipo._count?.serviceOrders ?? 0;
+                      const nombre =
+                        [equipo.brand, equipo.model].filter(Boolean).join(' ') ||
+                        ETIQUETAS_TIPO_EQUIPO[equipo.type];
 
-                        <TableCell className="text-sm">
-                          {ETIQUETAS_TIPO_EQUIPO[equipo.type] ?? equipo.type}
-                        </TableCell>
-
-                        <TableCell className="font-mono text-xs">
-                          {equipo.serialNumber ?? '—'}
-                        </TableCell>
-
-                        <TableCell>
-                          {equipo.specs ? (
-                            <div className="flex flex-wrap gap-1">
-                              {Object.entries(equipo.specs)
-                                .slice(0, 4)
-                                .map(([clave, valor]) => (
-                                  <Badge key={clave} variant="muted" className="text-2xs">
-                                    {String(valor)}
+                      return (
+                        <TableRow key={equipo.id} className={dadoDeBaja ? 'opacity-60' : undefined}>
+                          <TableCell>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <p className="text-sm font-medium">{nombre}</p>
+                              {dadoDeBaja ? (
+                                <Badge variant="destructive" className="text-2xs">
+                                  Dado de baja
+                                </Badge>
+                              ) : (
+                                !equipo.isActive && (
+                                  <Badge variant="muted" className="text-2xs">
+                                    Archivado
                                   </Badge>
-                                ))}
+                                )
+                              )}
                             </div>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">
-                              Sin ficha técnica
-                            </span>
-                          )}
-                        </TableCell>
 
-                        <TableCell className="text-center tabular-nums">
-                          {equipo._count?.serviceOrders ?? 0}
-                        </TableCell>
+                            {equipo.internalTag && (
+                              <p className="text-2xs text-muted-foreground">
+                                etiqueta {equipo.internalTag}
+                              </p>
+                            )}
+                          </TableCell>
 
-                        <TableCell className="text-sm text-muted-foreground">
-                          {formatDate(equipo.createdAt)}
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                          <TableCell className="text-sm">
+                            {ETIQUETAS_TIPO_EQUIPO[equipo.type] ?? equipo.type}
+                          </TableCell>
+
+                          <TableCell className="font-mono text-xs">
+                            {equipo.serialNumber ?? '—'}
+                          </TableCell>
+
+                          <TableCell className="max-w-[260px]">
+                            <EquipmentSpecs
+                              specs={equipo.specs}
+                              variante="etiquetas"
+                              limite={3}
+                            />
+                          </TableCell>
+
+                          <TableCell className="text-center tabular-nums">{ordenes}</TableCell>
+
+                          <TableCell className="text-sm text-muted-foreground">
+                            {formatDate(equipo.createdAt)}
+                          </TableCell>
+
+                          <TableCell>
+                            <div className="flex items-center justify-end gap-1">
+                              <EquipmentDetailDialog
+                                equipment={equipo}
+                                trigger={
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    aria-label={`Ver ${nombre}`}
+                                  >
+                                    <Eye />
+                                  </Button>
+                                }
+                              />
+
+                              {dadoDeBaja ? (
+                                <ConfirmDialog
+                                  trigger={
+                                    <Button
+                                      variant="ghost"
+                                      size="icon-sm"
+                                      aria-label={`Restaurar ${nombre}`}
+                                    >
+                                      <RotateCcw />
+                                    </Button>
+                                  }
+                                  title={`¿Restaurar ${nombre}?`}
+                                  description="El equipo vuelve a la lista y queda activo. Si su etiqueta interna ya se asignó a otro equipo, se devuelve sin etiqueta para no duplicarla."
+                                  confirmLabel="Restaurar"
+                                  onConfirm={async () => {
+                                    await restaurar.mutateAsync(equipo.id);
+                                  }}
+                                />
+                              ) : (
+                                <>
+                                  <EquipmentDialog
+                                    customerId={cliente.id}
+                                    equipment={equipo}
+                                    onSaved={invalidarEquipos}
+                                    trigger={
+                                      <Button
+                                        variant="ghost"
+                                        size="icon-sm"
+                                        aria-label={`Editar ${nombre}`}
+                                      >
+                                        <Pencil />
+                                      </Button>
+                                    }
+                                  />
+
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    loading={
+                                      archivar.isPending &&
+                                      archivar.variables?.id === equipo.id
+                                    }
+                                    onClick={() => archivar.mutate(equipo)}
+                                    aria-label={
+                                      equipo.isActive
+                                        ? `Archivar ${nombre}`
+                                        : `Reactivar ${nombre}`
+                                    }
+                                  >
+                                    {equipo.isActive ? <Archive /> : <ArchiveRestore />}
+                                  </Button>
+
+                                  <ConfirmDialog
+                                    trigger={
+                                      <Button
+                                        variant="ghost"
+                                        size="icon-sm"
+                                        className="text-muted-foreground hover:text-destructive"
+                                        aria-label={`Dar de baja ${nombre}`}
+                                      >
+                                        <Trash2 />
+                                      </Button>
+                                    }
+                                    title={`¿Dar de baja ${nombre}?`}
+                                    description={
+                                      ordenes > 0
+                                        ? `El equipo sale de la lista pero sus ${ordenes} orden(es) y sus garantías se conservan. Si tiene alguna orden en curso, el sistema no lo permitirá hasta cerrarla. Se puede recuperar desde «Ver los dados de baja».`
+                                        : 'El equipo sale de la lista y deja de ofrecerse al abrir órdenes. No se borra nada: se puede recuperar desde «Ver los dados de baja».'
+                                    }
+                                    confirmLabel="Dar de baja"
+                                    destructive
+                                    onConfirm={async () => {
+                                      await darDeBaja.mutateAsync(equipo.id);
+                                    }}
+                                  />
+                                </>
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
                   </TableBody>
                 </Table>
               )}

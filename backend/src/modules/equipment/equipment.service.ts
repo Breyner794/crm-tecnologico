@@ -370,6 +370,67 @@ export class EquipmentService {
   //  Baja
   // ------------------------------------------------------------------
 
+  /**
+   * Deshace una baja.
+   *
+   * El equipo se reactiva también: una baja apaga `isActive`, y
+   * restaurarlo dejándolo inactivo obligaría a un segundo paso que nadie
+   * entiende desde la interfaz.
+   */
+  async restore(id: string, actor: { id: string; email: string }) {
+    const equipo = await this.prisma.equipment.findUnique({
+      where: { id },
+      include: { customer: { select: { id: true, code: true, fullName: true } } },
+    });
+
+    if (!equipo) throw new NotFoundException('El equipo no existe');
+
+    if (!equipo.deletedAt) {
+      throw new BadRequestException('Este equipo no está dado de baja');
+    }
+
+    // La etiqueta pudo reasignarse a otro equipo mientras este estaba de
+    // baja; se devuelve sin etiqueta antes que crear un duplicado.
+    let etiqueta = equipo.internalTag;
+
+    if (etiqueta) {
+      const ocupada = await this.prisma.equipment.findFirst({
+        where: {
+          internalTag: { equals: etiqueta, mode: 'insensitive' },
+          deletedAt: null,
+          id: { not: id },
+        },
+        select: { id: true },
+      });
+
+      if (ocupada) etiqueta = null;
+    }
+
+    const restaurado = await this.prisma.equipment.update({
+      where: { id },
+      data: { deletedAt: null, isActive: true, internalTag: etiqueta },
+      include: { customer: { select: { id: true, code: true, fullName: true } } },
+    });
+
+    await this.audit.record({
+      action: 'equipment.restored',
+      entity: 'Equipment',
+      entityId: id,
+      summary:
+        `${actor.email} restauró ${this.describe(equipo)} de ` +
+        `${equipo.customer.fullName} (${equipo.customer.code})` +
+        (etiqueta === null && equipo.internalTag
+          ? `. Se quitó la etiqueta ${equipo.internalTag}: ya estaba asignada a otro equipo.`
+          : ''),
+      before: equipo,
+      after: restaurado,
+      actorId: actor.id,
+      actorEmail: actor.email,
+    });
+
+    return restaurado;
+  }
+
   async remove(id: string, actor: { id: string; email: string }) {
     const equipo = await this.prisma.equipment.findUnique({
       where: { id },

@@ -3,6 +3,8 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -123,6 +125,14 @@ export class EquipmentController {
     @CurrentUser() actor: AuthenticatedUser,
   ) {
     return this.equipment.transfer(id, dto, actor);
+  }
+
+  @Post(':id/restaurar')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Deshacer la baja de un equipo' })
+  @Audit({ action: 'equipment.restored', entity: 'Equipment', entityIdFrom: 'params' })
+  restore(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() actor: AuthenticatedUser) {
+    return this.equipment.restore(id, actor);
   }
 
   @Delete(':id')

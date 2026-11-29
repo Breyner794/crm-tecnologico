@@ -242,8 +242,48 @@ export interface Equipment {
   isActive: boolean;
   createdAt: string;
   customer?: Pick<Customer, 'id' | 'code' | 'fullName' | 'phone' | 'email'>;
+  deletedAt?: string | null;
   serviceOrders?: ServiceOrderSummary[];
   _count?: { serviceOrders: number };
+}
+
+/**
+ * Una orden del historial del equipo.
+ *
+ * No es `ServiceOrderSummary`: el servidor no manda aquí los campos
+ * derivados del listado (`statusLabel`, `priority`, `isOverdue`) porque
+ * esta vista solo necesita saber qué se le hizo al equipo y cuándo.
+ */
+export interface EquipmentOrderHistory {
+  id: string;
+  orderNumber: string;
+  status: OrderStatus;
+  serviceKind: ServiceKind;
+  reportedProblem: string;
+  diagnosis?: string | null;
+  solution?: string | null;
+  recommendations?: string | null;
+  totalCost: number;
+  currency: string;
+  receivedAt: string;
+  deliveredAt?: string | null;
+  assignedTo?: { id: string; fullName: string } | null;
+  parts?: Array<{
+    description: string;
+    sku?: string | null;
+    serialNumber?: string | null;
+    condition: ItemCondition;
+    quantity: number;
+    hasWarranty: boolean;
+    warrantyMonths: number;
+  }>;
+}
+
+/** El equipo con todo lo que hace falta para leerlo de un tirón. */
+export interface EquipmentDetail extends Omit<Equipment, 'serviceOrders'> {
+  updatedAt?: string;
+  createdBy?: { id: string; fullName: string } | null;
+  serviceOrders?: EquipmentOrderHistory[];
 }
 
 // ---------------------------------------------------------------------

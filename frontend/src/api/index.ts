@@ -12,6 +12,7 @@ import type {
   Customer,
   DocumentTemplate,
   Equipment,
+  EquipmentDetail,
   EquipmentTagCheck,
   EquipmentTagPrefix,
   ErrorLog,
@@ -169,7 +170,7 @@ export const equipmentApi = {
   list: (params?: Query) =>
     get<PaginatedResponse<Equipment>>('/equipos', clean(params)),
 
-  byId: (id: string) => get<Equipment>(`/equipos/${id}`),
+  byId: (id: string) => get<EquipmentDetail>(`/equipos/${id}`),
 
   byCustomer: (customerId: string) => get<Equipment[]>(`/equipos/cliente/${customerId}`),
 
@@ -183,6 +184,8 @@ export const equipmentApi = {
     patch<Equipment>(`/equipos/${id}/trasladar`, { newCustomerId, reason }),
 
   remove: (id: string) => del<Equipment>(`/equipos/${id}`),
+
+  restore: (id: string) => post<Equipment>(`/equipos/${id}/restaurar`, {}),
 
   // --- Etiqueta interna ---
 
