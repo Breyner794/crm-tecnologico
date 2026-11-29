@@ -64,11 +64,21 @@ echo "Esquema al día."
 # Es idempotente, pero se deja bajo una variable para no ejecutarla en
 # cada reinicio. Ponla en true solo para el primer despliegue.
 if [ "$RUN_SEED" = "true" ] || [ "$RUN_SEED" = "1" ]; then
-  if [ -f /app/dist-seed/seed.js ]; then
+  # La ruta nueva es la que emite la compilación actual; la antigua se
+  # conserva para que una imagen construida antes siga arrancando.
+  SEED_JS=""
+  for candidato in /app/dist-seed/prisma/seed.js /app/dist-seed/seed.js; do
+    if [ -f "$candidato" ]; then
+      SEED_JS="$candidato"
+      break
+    fi
+  done
+
+  if [ -n "$SEED_JS" ]; then
     echo "Ejecutando la semilla inicial..."
-    node /app/dist-seed/seed.js
+    node "$SEED_JS"
   else
-    echo "AVISO: RUN_SEED está activo pero /app/dist-seed/seed.js no existe; se omite." >&2
+    echo "AVISO: RUN_SEED está activo pero no se encontró la semilla compilada; se omite." >&2
   fi
 fi
 

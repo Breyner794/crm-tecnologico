@@ -168,6 +168,12 @@ export class CustomersService {
       this.prisma.equipment.findMany({
         where: { customerId: id, deletedAt: null },
         orderBy: { createdAt: 'desc' },
+        // El contador de ordenes se muestra en la ficha del cliente: sin
+        // este include llegaba siempre en 0 aunque el equipo tuviera
+        // historial. Se excluyen las ordenes anuladas (deletedAt).
+        include: {
+          _count: { select: { serviceOrders: { where: { deletedAt: null } } } },
+        },
       }),
       this.prisma.serviceOrder.findMany({
         where: { customerId: id, deletedAt: null },

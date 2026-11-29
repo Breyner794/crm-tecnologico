@@ -16,6 +16,11 @@ import {
 import { customersApi, documentsApi } from '@/api';
 import { queryKeys } from '@/lib/query-client';
 import { formatDate, formatMoney, MONEDA } from '@/lib/utils';
+import {
+  etiquetaSegunEstadoOrden,
+  mensajeSegunEstadoOrden,
+  mensajeSeguimientoGeneral,
+} from '@/lib/whatsapp';
 import { SectionLoader } from '@/components/shared/full-page-loader';
 import { EmptyState } from '@/components/shared/empty-state';
 import { StatCard } from '@/components/shared/stat-card';
@@ -29,6 +34,7 @@ import {
   WarrantyStatusBadge,
 } from '@/components/shared/status-badge';
 import { EquipmentDialog } from '@/components/customers/equipment-dialog';
+import { WhatsAppButton, useDatosTaller } from '@/components/shared/whatsapp-button';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -47,6 +53,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import type { EquipmentType } from '@/types';
 
 /**
  * Ficha del cliente.
@@ -70,6 +77,8 @@ export function CustomerDetailPage() {
     queryFn: () => customersApi.byId(id),
     enabled: Boolean(id),
   });
+
+  const taller = useDatosTaller();
 
   if (isLoading) return <SectionLoader message="Cargando la ficha del cliente…" />;
 
@@ -161,6 +170,16 @@ export function CustomerDetailPage() {
           </div>
 
           <div className="flex flex-wrap gap-2">
+            <WhatsAppButton
+              telefono={cliente.phone}
+              mensaje={mensajeSeguimientoGeneral({
+                cliente: cliente.fullName,
+                taller,
+              })}
+              label="Enviar seguimiento por WhatsApp"
+              titulo="Seguimiento por WhatsApp"
+            />
+
             <EquipmentDialog
               customerId={cliente.id}
               trigger={
@@ -354,6 +373,7 @@ export function CustomerDetailPage() {
                       <TableHead>Responsable</TableHead>
                       <TableHead className="text-right">Total</TableHead>
                       <TableHead>Fecha</TableHead>
+                      <TableHead className="w-10" />
                     </TableRow>
                   </TableHeader>
 
@@ -411,6 +431,32 @@ export function CustomerDetailPage() {
 
                         <TableCell className="text-sm text-muted-foreground">
                           {formatDate(orden.receivedAt)}
+                        </TableCell>
+
+                        {/* La fila navega al detalle: el botón no debe arrastrar
+                            ese clic. */}
+                        <TableCell onClick={(evento) => evento.stopPropagation()}>
+                          <WhatsAppButton
+                            soloIcono
+                            telefono={cliente.phone}
+                            label={etiquetaSegunEstadoOrden(orden.status)}
+                            titulo={`Mensaje de la orden ${orden.orderNumber}`}
+                            variant="ghost"
+                            mensaje={mensajeSegunEstadoOrden({
+                              cliente: cliente.fullName,
+                              taller,
+                              status: orden.status,
+                              estadoLabel: orden.statusLabel,
+                              orderNumber: orden.orderNumber,
+                              equipo: nombreEquipo(orden.equipment),
+                              problema: orden.reportedProblem,
+                              promisedAt: orden.promisedAt,
+                              diagnosis: orden.diagnosis,
+                              solution: orden.solution,
+                              total: orden.totalCost,
+                              moneda: orden.currency,
+                            })}
+                          />
                         </TableCell>
                       </TableRow>
                     ))}
@@ -627,6 +673,19 @@ export function CustomerDetailPage() {
         </TabsContent>
       </Tabs>
     </div>
+  );
+}
+
+/** Marca y modelo, o el tipo de equipo si no se registraron. */
+function nombreEquipo(
+  equipo: { type: EquipmentType; brand?: string | null; model?: string | null } | null | undefined,
+): string | null {
+  if (!equipo) return null;
+
+  return (
+    [equipo.brand, equipo.model].filter(Boolean).join(' ') ||
+    ETIQUETAS_TIPO_EQUIPO[equipo.type] ||
+    null
   );
 }
 

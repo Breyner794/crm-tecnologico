@@ -113,10 +113,11 @@ export class CreateInventoryItemDto {
   @MaxLength(1000)
   description?: string;
 
-  @ApiPropertyOptional()
+  // Null desasigna la categoría: `undefined` dejaría la anterior puesta.
+  @ApiPropertyOptional({ nullable: true })
   @IsOptional()
   @IsUUID('4')
-  categoryId?: string;
+  categoryId?: string | null;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -275,10 +276,11 @@ export class UpdateInventoryItemDto {
   @MaxLength(1000)
   description?: string;
 
-  @ApiPropertyOptional()
+  // Null desasigna la categoría: `undefined` dejaría la anterior puesta.
+  @ApiPropertyOptional({ nullable: true })
   @IsOptional()
   @IsUUID('4')
-  categoryId?: string;
+  categoryId?: string | null;
 
   @ApiPropertyOptional()
   @IsOptional()

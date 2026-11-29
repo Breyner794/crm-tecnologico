@@ -20,6 +20,7 @@ import { documentsApi, ordersApi, usersApi } from '@/api';
 import { queryKeys } from '@/lib/query-client';
 import { useAuthStore } from '@/stores/auth-store';
 import { cn, daysSince, formatDate, formatDateTime, formatMoney } from '@/lib/utils';
+import { etiquetaSegunEstadoOrden, mensajeSegunEstadoOrden } from '@/lib/whatsapp';
 import { SectionLoader } from '@/components/shared/full-page-loader';
 import { EmptyState } from '@/components/shared/empty-state';
 import {
@@ -59,6 +60,7 @@ import { LinkEquipmentDialog } from '@/components/orders/link-equipment-dialog';
 import { OrderPartsSection } from '@/components/orders/order-parts-section';
 import { OrderEvidenceSection } from '@/components/orders/order-evidence-section';
 import { OrderNotesSection } from '@/components/orders/order-notes-section';
+import { WhatsAppButton, useDatosTaller } from '@/components/shared/whatsapp-button';
 import type { IntakeAccessory } from '@/types';
 
 export function OrderDetailPage() {
@@ -73,6 +75,8 @@ export function OrderDetailPage() {
     queryFn: () => ordersApi.byId(id),
     enabled: Boolean(id),
   });
+
+  const taller = useDatosTaller();
 
   const { data: personal } = useQuery({
     queryKey: queryKeys.users.assignable,
@@ -219,6 +223,36 @@ export function OrderDetailPage() {
               Orden para el cliente
             </Button>
 
+            {/* Seguimiento manual: el mensaje se redacta aquí y se envía
+                desde WhatsApp. */}
+            <WhatsAppButton
+              destacado
+              telefono={orden.customer?.phone}
+              label={etiquetaSegunEstadoOrden(orden.status)}
+              titulo={`Mensaje de la orden ${orden.orderNumber}`}
+              variant="default"
+              mensaje={mensajeSegunEstadoOrden({
+                cliente: orden.customer?.fullName ?? 'cliente',
+                taller,
+                status: orden.status,
+                estadoLabel: orden.statusLabel,
+                orderNumber: orden.orderNumber,
+                equipo: orden.equipment
+                  ? [orden.equipment.brand, orden.equipment.model]
+                      .filter(Boolean)
+                      .join(' ') || ETIQUETAS_TIPO_EQUIPO[orden.equipment.type]
+                  : null,
+                problema: orden.reportedProblem,
+                promisedAt: orden.promisedAt,
+                diagnosis: orden.diagnosis,
+                solution: orden.solution,
+                total: orden.totalCost,
+                moneda: orden.currency,
+                isPaid: orden.isPaid,
+                enlaceSeguimiento: orden.trackingUrl,
+              })}
+            />
+
             {esAdmin && orden.trackingUrl && (
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -263,7 +297,7 @@ export function OrderDetailPage() {
               </div>
             </div>
 
-            <div className="flex shrink-0 gap-2">
+            <div className="flex shrink-0 flex-wrap gap-2">
               <Button size="sm" loading={tomar.isPending} onClick={() => tomar.mutate()}>
                 <HandMetal />
                 Tomarla yo
@@ -271,7 +305,7 @@ export function OrderDetailPage() {
 
               {esAdmin && personal && (
                 <Select onValueChange={(valor) => asignar.mutate(valor)}>
-                  <SelectTrigger className="h-8 w-[190px] text-sm">
+                  <SelectTrigger className="h-8 w-full text-sm sm:w-[190px]">
                     <SelectValue placeholder="Asignar a…" />
                   </SelectTrigger>
                   <SelectContent>

@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Loader2, Plus, Search, Trash2, UserPlus, X } from 'lucide-react';
@@ -36,11 +36,11 @@ interface Accesorio {
 }
 
 /**
- * RecepciÃ³n de un equipo.
+ * Recepción de un equipo.
  *
- * El formulario sigue el orden real del mostrador: primero quiÃ©n es el
- * cliente, luego quÃ© equipo trae, despuÃ©s quÃ© le pasa y con quÃ©
- * accesorios lo deja. Los accesorios y el estado fÃ­sico no son adorno:
+ * El formulario sigue el orden real del mostrador: primero quién es el
+ * cliente, luego qué equipo trae, después qué le pasa y con qué
+ * accesorios lo deja. Los accesorios y el estado físico no son adorno:
  * son lo que evita discusiones al entregar.
  */
 export function NewOrderPage() {
@@ -60,7 +60,7 @@ export function NewOrderPage() {
   const [tipoServicio, setTipoServicio] = useState<ServiceKind>('HARDWARE');
   const [prioridad, setPrioridad] = useState<OrderPriority>('NORMAL');
 
-  // --- RecepciÃ³n ---
+  // --- Recepción ---
   const [accesorios, setAccesorios] = useState<Accesorio[]>([]);
   const [nuevoAccesorio, setNuevoAccesorio] = useState('');
   const [estadoFisico, setEstadoFisico] = useState('');
@@ -68,7 +68,7 @@ export function NewOrderPage() {
   const [claveDesbloqueo, setClaveDesbloqueo] = useState('');
   const [tieneRespaldo, setTieneRespaldo] = useState(false);
 
-  // --- Compromiso y asignaciÃ³n ---
+  // --- Compromiso y asignación ---
   const [fechaPrometida, setFechaPrometida] = useState('');
   const [manoDeObra, setManoDeObra] = useState('');
   const [responsable, setResponsable] = useState('');
@@ -113,7 +113,7 @@ export function NewOrderPage() {
       }),
     onSuccess: (orden) => {
       toast.success(`Orden ${orden.orderNumber} creada`, {
-        description: 'Imprime el comprobante de recepciÃ³n para que el cliente lo firme.',
+        description: 'Imprime el comprobante de recepción para que el cliente lo firme.',
       });
       navigate(`/ordenes/${orden.id}`);
     },
@@ -136,13 +136,13 @@ export function NewOrderPage() {
         <Button variant="ghost" size="sm" className="-ml-2 gap-1.5" asChild>
           <Link to="/ordenes">
             <ArrowLeft className="size-3.5" />
-            Ã“rdenes
+            Órdenes
           </Link>
         </Button>
 
         <PageHeader
           title="Recibir un equipo"
-          description="Registra quiÃ©n trae el equipo, en quÃ© estado llega y quÃ© falla reporta. El nÃºmero de orden se genera automÃ¡ticamente."
+          description="Registra quién trae el equipo, en qué estado llega y qué falla reporta. El número de orden se genera automáticamente."
         />
       </div>
 
@@ -171,12 +171,12 @@ export function NewOrderPage() {
                     <p className="text-xs text-muted-foreground">
                       {[cliente.code, cliente.phone, cliente.documentId]
                         .filter(Boolean)
-                        .join(' Â· ')}
+                        .join(' · ')}
                     </p>
 
                     {!cliente.email && (
                       <p className="text-xs text-amber-600 dark:text-amber-400">
-                        Sin correo registrado: no se podrÃ¡ enviarle el enlace de
+                        Sin correo registrado: no se podrá enviarle el enlace de
                         seguimiento.
                       </p>
                     )}
@@ -201,7 +201,7 @@ export function NewOrderPage() {
                     <Input
                       value={busquedaCliente}
                       onChange={(evento) => setBusquedaCliente(evento.target.value)}
-                      placeholder="Buscar por nombre, documento, telÃ©fono o cÃ³digoâ€¦"
+                      placeholder="Buscar por nombre, documento, teléfono o código…"
                       className="pl-8 pr-9"
                       autoFocus
                     />
@@ -224,7 +224,7 @@ export function NewOrderPage() {
                               {candidato.companyName ?? candidato.fullName}
                             </p>
                             <p className="text-xs text-muted-foreground">
-                              {[candidato.code, candidato.phone].filter(Boolean).join(' Â· ')}
+                              {[candidato.code, candidato.phone].filter(Boolean).join(' · ')}
                             </p>
                           </div>
 
@@ -239,7 +239,7 @@ export function NewOrderPage() {
                   {busquedaRetrasada.length >= 2 && clientes?.length === 0 && (
                     <div className="flex flex-col items-start gap-2.5 rounded-md bg-muted/60 p-3">
                       <p className="text-sm text-muted-foreground">
-                        No hay clientes que coincidan con Â«{busquedaRetrasada}Â».
+                        No hay clientes que coincidan con «{busquedaRetrasada}».
                       </p>
 
                       <NewCustomerDialog
@@ -258,7 +258,7 @@ export function NewOrderPage() {
                   {busquedaCliente.length < 2 && (
                     <div className="flex items-center justify-between gap-3 rounded-md bg-muted/40 p-3">
                       <p className="text-xs text-muted-foreground">
-                        Â¿Es un cliente nuevo? RegÃ­stralo antes de abrir la orden.
+                        ¿Es un cliente nuevo? Regístralo antes de abrir la orden.
                       </p>
 
                       <NewCustomerDialog
@@ -284,7 +284,7 @@ export function NewOrderPage() {
               <CardHeader className="pb-3">
                 <CardTitle>2. Equipo que se recibe</CardTitle>
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  Enlazar el equipo permite ver todo su historial de reparaciones mÃ¡s
+                  Enlazar el equipo permite ver todo su historial de reparaciones más
                   adelante.
                 </p>
               </CardHeader>
@@ -311,7 +311,7 @@ export function NewOrderPage() {
                           </p>
                           <p className="text-xs text-muted-foreground">
                             {ETIQUETAS_TIPO_EQUIPO[equipo.type]}
-                            {equipo.serialNumber && ` Â· serie ${equipo.serialNumber}`}
+                            {equipo.serialNumber && ` · serie ${equipo.serialNumber}`}
                           </p>
                         </div>
 
@@ -344,7 +344,7 @@ export function NewOrderPage() {
                   <div className="rounded-md bg-muted/60 p-3">
                     <p className="text-sm text-muted-foreground">
                       Este cliente no tiene equipos registrados. Puedes abrir la orden sin
-                      enlazar equipo y registrarlo despuÃ©s desde la ficha del cliente.
+                      enlazar equipo y registrarlo después desde la ficha del cliente.
                     </p>
                   </div>
                 )}
@@ -362,7 +362,7 @@ export function NewOrderPage() {
             <CardContent className="space-y-4">
               <div className="space-y-1.5">
                 <Label htmlFor="problema" required>
-                  QuÃ© dice el cliente que pasa
+                  Qué dice el cliente que pasa
                 </Label>
                 <Textarea
                   id="problema"
@@ -373,7 +373,7 @@ export function NewOrderPage() {
                   invalid={problema.length > 0 && !problemaValido}
                 />
                 <p className="text-xs text-muted-foreground">
-                  MÃ­nimo 10 caracteres. Se imprime en el comprobante de recepciÃ³n.
+                  Mínimo 10 caracteres. Se imprime en el comprobante de recepción.
                 </p>
               </div>
 
@@ -389,8 +389,8 @@ export function NewOrderPage() {
                   maxLength={220}
                 />
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  Es lo Ãºnico que se muestra en la pantalla pÃºblica, junto al nÃºmero de
-                  orden. Sin nombres ni telÃ©fonos. Si lo dejas vacÃ­o, se genera a partir de
+                  Es lo único que se muestra en la pantalla pública, junto al número de
+                  orden. Sin nombres ni teléfonos. Si lo dejas vacío, se genera a partir de
                   la falla reportada.
                 </p>
               </div>
@@ -439,22 +439,22 @@ export function NewOrderPage() {
 
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle>4. CÃ³mo llega el equipo</CardTitle>
+              <CardTitle>4. Cómo llega el equipo</CardTitle>
               <p className="text-xs leading-relaxed text-muted-foreground">
                 Este bloque es el respaldo de ambas partes: deja constancia de los golpes
-                que ya traÃ­a y de los accesorios que entregÃ³ el cliente.
+                que ya traía y de los accesorios que entregó el cliente.
               </p>
             </CardHeader>
 
             <CardContent className="space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="estado-fisico">Estado fÃ­sico y cosmÃ©tico</Label>
+                <Label htmlFor="estado-fisico">Estado físico y cosmético</Label>
                 <Textarea
                   id="estado-fisico"
                   rows={3}
                   value={estadoFisico}
                   onChange={(evento) => setEstadoFisico(evento.target.value)}
-                  placeholder="Golpes, rayones, bisagras flojas, teclas faltantes, tornillos ausentesâ€¦"
+                  placeholder="Golpes, rayones, bisagras flojas, teclas faltantes, tornillos ausentes…"
                 />
               </div>
 
@@ -472,7 +472,7 @@ export function NewOrderPage() {
                         agregarAccesorio();
                       }
                     }}
-                    placeholder="Cargador, maletÃ­n, baterÃ­a sueltaâ€¦"
+                    placeholder="Cargador, maletín, batería suelta…"
                   />
                   <Button
                     type="button"
@@ -481,13 +481,13 @@ export function NewOrderPage() {
                     disabled={!nuevoAccesorio.trim()}
                   >
                     <Plus />
-                    AÃ±adir
+                    Añadir
                   </Button>
                 </div>
 
                 {accesorios.length === 0 ? (
                   <p className="text-xs text-muted-foreground">
-                    Si el cliente no deja accesorios, dÃ©jalo vacÃ­o: quedarÃ¡ registrado asÃ­
+                    Si el cliente no deja accesorios, déjalo vacío: quedará registrado así
                     en el comprobante.
                   </p>
                 ) : (
@@ -545,7 +545,7 @@ export function NewOrderPage() {
                   rows={2}
                   value={notaCliente}
                   onChange={(evento) => setNotaCliente(evento.target.value)}
-                  placeholder="Lo que pide expresamente: no formatear, respaldar una carpeta, avisar antes de cambiar piezasâ€¦"
+                  placeholder="Lo que pide expresamente: no formatear, respaldar una carpeta, avisar antes de cambiar piezas…"
                 />
               </div>
 
@@ -587,7 +587,7 @@ export function NewOrderPage() {
         <div className="space-y-4">
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm">Compromiso y asignaciÃ³n</CardTitle>
+              <CardTitle className="text-sm">Compromiso y asignación</CardTitle>
             </CardHeader>
 
             <CardContent className="space-y-4">
@@ -618,14 +618,14 @@ export function NewOrderPage() {
                   placeholder="0.00"
                 />
                 <p className="text-xs text-muted-foreground">
-                  Se puede ajustar despuÃ©s del diagnÃ³stico.
+                  Se puede ajustar después del diagnóstico.
                 </p>
               </div>
 
               <Separator />
 
               <div className="space-y-1.5">
-                <Label htmlFor="responsable">TÃ©cnico responsable</Label>
+                <Label htmlFor="responsable">Técnico responsable</Label>
                 <Select
                   value={responsable || undefined}
                   onValueChange={(valor) => setResponsable(valor)}
@@ -642,7 +642,7 @@ export function NewOrderPage() {
                   </SelectContent>
                 </Select>
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  Puedes dejarla sin asignar: los tÃ©cnicos la verÃ¡n en la bandeja y podrÃ¡n
+                  Puedes dejarla sin asignar: los técnicos la verán en la bandeja y podrán
                   tomarla ellos mismos.
                 </p>
               </div>
@@ -695,8 +695,8 @@ export function NewOrderPage() {
 
               {puedeCrear && (
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  Al guardar se genera el nÃºmero de orden y podrÃ¡s imprimir el comprobante
-                  de recepciÃ³n para que el cliente lo firme.
+                  Al guardar se genera el número de orden y podrás imprimir el comprobante
+                  de recepción para que el cliente lo firme.
                 </p>
               )}
             </CardContent>

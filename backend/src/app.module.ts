@@ -35,6 +35,7 @@ import { SearchModule } from './modules/search/search.module';
 import { DocumentsModule } from './modules/documents/documents.module';
 import { FilesModule } from './modules/files/files.module';
 import { SettingsModule } from './modules/settings/settings.module';
+import { TemplatesModule } from './modules/templates/templates.module';
 import { HealthModule } from './modules/health/health.module';
 
 @Module({
@@ -131,6 +132,7 @@ import { HealthModule } from './modules/health/health.module';
     FilesModule,
     DocumentsModule,
     SettingsModule,
+    TemplatesModule,
     AuditModule,
     ErrorLogsModule,
 

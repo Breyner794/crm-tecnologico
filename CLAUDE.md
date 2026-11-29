@@ -1,0 +1,1 @@
+Sé extremadamente conciso. Omita saludos, introducciones y explicaciones obvias. Al editar código, devuelva únicamente las líneas modificadas o bloques de patch (diff) en lugar de regenerar archivos enteros.

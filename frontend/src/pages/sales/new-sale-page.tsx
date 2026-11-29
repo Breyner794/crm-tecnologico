@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
@@ -51,7 +51,7 @@ interface Linea {
   key: string;
   item: InventoryItem;
   quantity: number;
-  /** VacÃ­o = usar el precio de lista del nivel elegido. */
+  /** Vacío = usar el precio de lista del nivel elegido. */
   manualPrice: string;
   serialNumber: string;
   hasWarranty: boolean;
@@ -62,9 +62,9 @@ interface Linea {
  * Registro de una venta.
  *
  * El nivel de precio se elige una vez para toda la venta y se precarga
- * del cliente: a un distribuidor se le factura con su lista. Cada lÃ­nea
- * puede llevar un precio manual, que se valida contra el mÃ­nimo
- * autorizado de ese nivel â€” y solo un administrador puede bajar de ahÃ­.
+ * del cliente: a un distribuidor se le factura con su lista. Cada línea
+ * puede llevar un precio manual, que se valida contra el mínimo
+ * autorizado de ese nivel — y solo un administrador puede bajar de ahí.
  */
 export function NewSalePage() {
   const navigate = useNavigate();
@@ -88,7 +88,7 @@ export function NewSalePage() {
   const [notas, setNotas] = useState('');
   const [confirmar, setConfirmar] = useState(true);
 
-  // --- BÃºsqueda de artÃ­culos ---
+  // --- Búsqueda de artículos ---
   const [busquedaArticulo, setBusquedaArticulo] = useState('');
   const articuloRetrasado = useDebouncedValue(busquedaArticulo, 300);
 
@@ -135,15 +135,15 @@ export function NewSalePage() {
     onSuccess: (venta) => {
       toast.success(`Venta ${venta.saleNumber} registrada`, {
         description: confirmar
-          ? 'Se descontÃ³ el inventario y se emitieron las garantÃ­as.'
-          : 'Queda como borrador: confÃ­rmala para descontar el inventario.',
+          ? 'Se descontó el inventario y se emitieron las garantías.'
+          : 'Queda como borrador: confírmala para descontar el inventario.',
       });
       navigate('/ventas');
     },
   });
 
   // ------------------------------------------------------------------
-  //  CÃ¡lculo de precios
+  //  Cálculo de precios
   // ------------------------------------------------------------------
 
   const precioLista = (item: InventoryItem): number => {
@@ -168,7 +168,7 @@ export function NewSalePage() {
     linea.manualPrice ? Number(linea.manualPrice) : precioLista(linea.item);
 
   const agregarArticulo = (item: InventoryItem) => {
-    // Si ya estÃ¡ en la venta se suma una unidad en lugar de duplicar la lÃ­nea.
+    // Si ya está en la venta se suma una unidad en lugar de duplicar la línea.
     const existente = lineas.find((linea) => linea.item.id === item.id);
 
     if (existente) {
@@ -235,7 +235,7 @@ export function NewSalePage() {
       Number(linea.manualPrice) < piso
     ) {
       problemas.push(
-        `${linea.item.name}: el precio estÃ¡ por debajo del mÃ­nimo autorizado (${formatMoney(piso)}).`,
+        `${linea.item.name}: el precio está por debajo del mínimo autorizado (${formatMoney(piso)}).`,
       );
     }
   }
@@ -258,7 +258,7 @@ export function NewSalePage() {
 
         <PageHeader
           title="Nueva venta"
-          description="Elige el cliente, el nivel de precio y los artÃ­culos. Al confirmar se descuenta el inventario y se emiten las garantÃ­as."
+          description="Elige el cliente, el nivel de precio y los artículos. Al confirmar se descuenta el inventario y se emiten las garantías."
         />
       </div>
 
@@ -285,7 +285,7 @@ export function NewSalePage() {
                     </div>
 
                     <p className="text-xs text-muted-foreground">
-                      {[cliente.code, cliente.phone].filter(Boolean).join(' Â· ')}
+                      {[cliente.code, cliente.phone].filter(Boolean).join(' · ')}
                     </p>
 
                     <p className="text-xs text-muted-foreground">
@@ -309,7 +309,7 @@ export function NewSalePage() {
                     <Input
                       value={busquedaCliente}
                       onChange={(evento) => setBusquedaCliente(evento.target.value)}
-                      placeholder="Buscar cliente registradoâ€¦"
+                      placeholder="Buscar cliente registrado…"
                       className="pl-8 pr-9"
                     />
                     {buscandoClientes && (
@@ -336,7 +336,7 @@ export function NewSalePage() {
                               {candidato.companyName ?? candidato.fullName}
                             </p>
                             <p className="text-xs text-muted-foreground">
-                              {candidato.code} Â· {candidato.phone}
+                              {candidato.code} · {candidato.phone}
                             </p>
                           </div>
 
@@ -381,8 +381,8 @@ export function NewSalePage() {
                       />
                     </div>
                     <p className="text-xs leading-relaxed text-muted-foreground">
-                      Si lo registras como cliente, la venta queda en su historial y podrÃ¡
-                      reclamar la garantÃ­a sin problemas.
+                      Si lo registras como cliente, la venta queda en su historial y podrá
+                      reclamar la garantía sin problemas.
                     </p>
                   </div>
                 </>
@@ -390,11 +390,11 @@ export function NewSalePage() {
             </CardContent>
           </Card>
 
-          {/* ================= ArtÃ­culos ================= */}
+          {/* ================= Artículos ================= */}
 
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle>2. ArtÃ­culos</CardTitle>
+              <CardTitle>2. Artículos</CardTitle>
               <p className="text-xs text-muted-foreground">
                 Busca por SKU o nombre. El precio se toma del nivel elegido.
               </p>
@@ -406,7 +406,7 @@ export function NewSalePage() {
                 <Input
                   value={busquedaArticulo}
                   onChange={(evento) => setBusquedaArticulo(evento.target.value)}
-                  placeholder="SKU, nombre, marcaâ€¦"
+                  placeholder="SKU, nombre, marca…"
                   className="pl-8 pr-9"
                 />
                 {buscandoArticulos && (
@@ -451,12 +451,12 @@ export function NewSalePage() {
                 </div>
               )}
 
-              {/* --- LÃ­neas agregadas --- */}
+              {/* --- Líneas agregadas --- */}
               {lineas.length === 0 ? (
                 <EmptyState
                   icon={ShoppingCart}
-                  title="La venta estÃ¡ vacÃ­a"
-                  description="Busca los artÃ­culos arriba y aÃ±Ã¡delos a la venta."
+                  title="La venta está vacía"
+                  description="Busca los artículos arriba y añádelos a la venta."
                 />
               ) : (
                 <div className="space-y-2">
@@ -560,7 +560,7 @@ export function NewSalePage() {
                           )}
 
                           <div className="space-y-1">
-                            <Label className="text-xs font-normal">GarantÃ­a (meses)</Label>
+                            <Label className="text-xs font-normal">Garantía (meses)</Label>
                             <Input
                               type="number"
                               min="0"
@@ -586,15 +586,15 @@ export function NewSalePage() {
                             )}
                           >
                             {esAdmin
-                              ? `Por debajo del mÃ­nimo autorizado (${formatMoney(piso)}). Como administrador puedes autorizarlo; quedarÃ¡ en la auditorÃ­a.`
-                              : `El mÃ­nimo para este nivel es ${formatMoney(piso)}. Un administrador debe autorizar un precio menor.`}
+                              ? `Por debajo del mínimo autorizado (${formatMoney(piso)}). Como administrador puedes autorizarlo; quedará en la auditoría.`
+                              : `El mínimo para este nivel es ${formatMoney(piso)}. Un administrador debe autorizar un precio menor.`}
                           </p>
                         )}
 
                         <div className="flex items-center justify-between border-t pt-2 text-sm">
                           <span className="text-muted-foreground">
-                            {linea.quantity} Ã— {formatMoney(precio, linea.item.currency)}
-                            {linea.warrantyMonths === 0 && ' Â· sin garantÃ­a'}
+                            {linea.quantity} × {formatMoney(precio, linea.item.currency)}
+                            {linea.warrantyMonths === 0 && ' · sin garantía'}
                           </span>
                           <span className="font-mono font-medium tabular-nums">
                             {formatMoney(precio * linea.quantity, linea.item.currency)}
@@ -629,18 +629,18 @@ export function NewSalePage() {
                   <SelectContent>
                     <SelectItem value="END_USER">Venta a cliente final</SelectItem>
                     <SelectItem value="DISTRIBUTOR">Venta a distribuidor</SelectItem>
-                    {/* Los mÃ­nimos son el piso autorizado: solo el
+                    {/* Los mínimos son el piso autorizado: solo el
                         administrador vende directamente en ese nivel. */}
                     {esAdmin && (
                       <>
-                        <SelectItem value="END_USER_MIN">MÃ­nimo cliente final</SelectItem>
-                        <SelectItem value="DISTRIBUTOR_MIN">MÃ­nimo distribuidor</SelectItem>
+                        <SelectItem value="END_USER_MIN">Mínimo cliente final</SelectItem>
+                        <SelectItem value="DISTRIBUTOR_MIN">Mínimo distribuidor</SelectItem>
                       </>
                     )}
                   </SelectContent>
                 </Select>
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  Cambia el precio de todas las lÃ­neas que no tengan precio manual.
+                  Cambia el precio de todas las líneas que no tengan precio manual.
                 </p>
               </div>
 
@@ -650,20 +650,20 @@ export function NewSalePage() {
                 </Label>
                 <Select value={vendedor} onValueChange={setVendedor}>
                   <SelectTrigger id="vendedor-venta">
-                    <SelectValue placeholder="Elige quiÃ©n vendiÃ³" />
+                    <SelectValue placeholder="Elige quién vendió" />
                   </SelectTrigger>
                   <SelectContent>
                     {personal?.map((persona) => (
                       <SelectItem key={persona.id} value={persona.id}>
                         {persona.fullName}
-                        {persona.id === usuario?.id && ' (tÃº)'}
+                        {persona.id === usuario?.id && ' (tú)'}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  Es lo que cuenta para la mÃ©trica de ventas de cada persona. Puede ser un
-                  tÃ©cnico o un vendedor.
+                  Es lo que cuenta para la métrica de ventas de cada persona. Puede ser un
+                  técnico o un vendedor.
                 </p>
               </div>
 
@@ -750,7 +750,7 @@ export function NewSalePage() {
               <div className="space-y-2 text-sm">
                 <Fila label="Subtotal" valor={formatMoney(subtotal)} />
                 {descuentoNumero > 0 && (
-                  <Fila label="Descuento" valor={`âˆ’${formatMoney(descuentoNumero)}`} />
+                  <Fila label="Descuento" valor={`−${formatMoney(descuentoNumero)}`} />
                 )}
                 {impuestoNumero > 0 && (
                   <Fila label="Impuesto" valor={formatMoney(impuestoNumero)} />
@@ -767,7 +767,7 @@ export function NewSalePage() {
 
                 {esAdmin && lineas.length > 0 && (
                   <div className="space-y-2 border-t pt-2">
-                    <Fila label="Costo de la mercancÃ­a" valor={formatMoney(costoTotal)} />
+                    <Fila label="Costo de la mercancía" valor={formatMoney(costoTotal)} />
                     <Fila label="Utilidad" valor={formatMoney(utilidad)} destacado />
                   </div>
                 )}
@@ -780,8 +780,8 @@ export function NewSalePage() {
                   <Label htmlFor="confirmar-venta">Confirmar al guardar</Label>
                   <p className="text-xs leading-relaxed text-muted-foreground">
                     {confirmar
-                      ? 'Descuenta el inventario y emite las garantÃ­as.'
-                      : 'Queda como borrador: el inventario no se mueve todavÃ­a.'}
+                      ? 'Descuenta el inventario y emite las garantías.'
+                      : 'Queda como borrador: el inventario no se mueve todavía.'}
                   </p>
                 </div>
 
@@ -815,7 +815,7 @@ export function NewSalePage() {
 
               {lineas.length === 0 && (
                 <p className="text-xs text-muted-foreground">
-                  AÃ±ade al menos un artÃ­culo.
+                  Añade al menos un artículo.
                 </p>
               )}
 

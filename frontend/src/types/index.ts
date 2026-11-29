@@ -198,6 +198,36 @@ export interface Customer {
   };
 }
 
+/**
+ * Consecutivo de etiqueta interna configurado por el taller.
+ *
+ * `siguiente` lo calcula el servidor mirando las etiquetas ya puestas,
+ * de modo que nunca propone una repetida.
+ */
+export interface EquipmentTagPrefix {
+  prefix: string;
+  padding: number;
+  startAt: number;
+  createdAt: string;
+  siguiente: string;
+  usados: number;
+  ultima: string | null;
+}
+
+/** Respuesta de la comprobación de etiqueta repetida. */
+export interface EquipmentTagCheck {
+  etiqueta: string;
+  disponible: boolean;
+  motivo?: string;
+  equipo?: {
+    id: string;
+    internalTag: string | null;
+    brand: string | null;
+    model: string | null;
+    customer: { id: string; code: string; fullName: string };
+  };
+}
+
 export interface Equipment {
   id: string;
   customerId: string;
@@ -867,6 +897,67 @@ export interface SettingsResponse {
     isPublic: boolean;
     updatedAt: string;
   }>;
+}
+
+// ---------------------------------------------------------------------
+//  Plantillas de correos y documentos
+// ---------------------------------------------------------------------
+
+export type TemplateChannel = 'EMAIL' | 'DOCUMENT' | 'WHATSAPP';
+
+export type TemplateKind =
+  | 'ORDER_INTAKE'
+  | 'ORDER_PROGRESS'
+  | 'ORDER_DELIVERY'
+  | 'SALE_INVOICE'
+  | 'WARRANTY'
+  | 'GENERIC';
+
+export interface DocumentTemplate {
+  id: string;
+  key: string;
+  name: string;
+  channel: TemplateChannel;
+  kind: TemplateKind;
+  subject?: string | null;
+  body: string;
+  footerNote?: string | null;
+  isActive: boolean;
+  /** true en las de fábrica: se restauran, no se eliminan. */
+  isDefault: boolean;
+  updatedById?: string | null;
+  updatedBy?: { fullName: string } | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TemplateMarker {
+  key: string;
+  description: string;
+  example: string;
+}
+
+export interface TemplateMarkerGroup {
+  group: string;
+  markers: TemplateMarker[];
+}
+
+export interface TemplateMarkersResponse {
+  kind: TemplateKind | null;
+  groups?: TemplateMarkerGroup[];
+  byKind?: Array<{ kind: TemplateKind; groups: TemplateMarkerGroup[] }>;
+}
+
+export interface TemplatePreview {
+  key: string;
+  subject?: string;
+  body: string;
+  footerNote?: string;
+  /** Marcadores que la plantilla pide y los datos no traen. */
+  missingMarkers: string[];
+  channel: TemplateChannel;
+  kind: TemplateKind;
+  source: 'example' | 'order' | 'sale';
 }
 
 export interface GlobalSearchResult {

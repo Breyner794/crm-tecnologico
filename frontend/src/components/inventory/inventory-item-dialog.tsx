@@ -1,10 +1,23 @@
-﻿import { useEffect, useState, type ReactNode } from 'react';
-import { useMutation } from '@tanstack/react-query';
-import { AlertCircle, Info } from 'lucide-react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  AlertCircle,
+  Check,
+  FolderPlus,
+  Info,
+  Pencil,
+  Settings2,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { toast } from 'sonner';
 
 import { inventoryApi } from '@/api';
+import { ApiError } from '@/lib/api-client';
+import { queryKeys } from '@/lib/query-client';
 import { cn, formatMoney, PASO_PRECIO } from '@/lib/utils';
+import { useAuthStore } from '@/stores/auth-store';
+import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -70,6 +83,13 @@ interface Formulario {
   isActive: boolean;
 }
 
+/**
+ * Radix no admite un `SelectItem` con valor vacío (lo reserva para
+ * limpiar el campo), así que «Sin categoría» viaja con este centinela y
+ * se traduce a `null` justo antes de enviarlo al backend.
+ */
+const SIN_CATEGORIA = '__sin_categoria__';
+
 const VACIO: Formulario = {
   sku: '',
   name: '',
@@ -98,13 +118,13 @@ const VACIO: Formulario = {
 };
 
 /**
- * Alta y ediciÃ³n de artÃ­culos.
+ * Alta y edición de artículos.
  *
- * Los cuatro precios estÃ¡n juntos y a la vista a propÃ³sito: la relaciÃ³n
- * entre ellos es la polÃ­tica comercial del taller, y conviene revisarla
+ * Los cuatro precios están juntos y a la vista a propósito: la relación
+ * entre ellos es la política comercial del taller, y conviene revisarla
  * de una sola mirada. El formulario avisa antes de guardar si los
- * precios no son coherentes entre sÃ­ â€”un mÃ­nimo por encima del precio de
- * lista, por ejemploâ€” porque el backend lo rechazarÃ­a igual.
+ * precios no son coherentes entre sí —un mínimo por encima del precio de
+ * lista, por ejemplo— porque el backend lo rechazaría igual.
  */
 export function InventoryItemDialog({
   trigger,
@@ -121,9 +141,32 @@ export function InventoryItemDialog({
 
   const [datos, setDatos] = useState<Formulario>(VACIO);
 
-  // Al abrir en modo ediciÃ³n se precargan los valores existentes.
+  // --- Categorías administrables desde el propio formulario ---
+  const queryClient = useQueryClient();
+  const esAdmin = useAuthStore((estado) => estado.user?.role === 'ADMIN');
+
+  const [creandoCategoria, setCreandoCategoria] = useState(false);
+  const [gestionandoCategorias, setGestionandoCategorias] = useState(false);
+  const [nombreCategoria, setNombreCategoria] = useState('');
+  const [avisoCategorias, setAvisoCategorias] = useState<string | null>(null);
+  const [categoriasLocales, setCategoriasLocales] = useState<InventoryCategory[]>([]);
+  const [categoriasBorradas, setCategoriasBorradas] = useState<string[]>([]);
+  const [categoriaEditando, setCategoriaEditando] = useState<string | null>(null);
+  const [nombreEditado, setNombreEditado] = useState('');
+
+  // Al abrir en modo edición se precargan los valores existentes.
   useEffect(() => {
     if (!abierto) return;
+
+    // El panel de categorías vuelve a su estado neutro en cada apertura.
+    setCreandoCategoria(false);
+    setGestionandoCategorias(false);
+    setNombreCategoria('');
+    setAvisoCategorias(null);
+    setCategoriasLocales([]);
+    setCategoriasBorradas([]);
+    setCategoriaEditando(null);
+    setNombreEditado('');
 
     if (item) {
       setDatos({
@@ -160,6 +203,73 @@ export function InventoryItemDialog({
   const actualizar = <K extends keyof Formulario>(clave: K, valor: Formulario[K]) =>
     setDatos((actual) => ({ ...actual, [clave]: valor }));
 
+  /**
+   * El listado que llega por props tarda un instante en refrescarse tras
+   * crear, renombrar o borrar; mezclarlo con lo hecho aquí evita que el
+   * selector parpadee o muestre una categoría que ya no existe.
+   */
+  const listaCategorias = useMemo(() => {
+    const porId = new Map(categories.map((categoria) => [categoria.id, categoria]));
+    categoriasLocales.forEach((categoria) => porId.set(categoria.id, categoria));
+    categoriasBorradas.forEach((id) => porId.delete(id));
+
+    return [...porId.values()].sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  }, [categories, categoriasLocales, categoriasBorradas]);
+
+  // Las rutas de categorías son solo para administradores: el 403 se
+  // explica aquí mismo, junto al selector, no solo como aviso flotante.
+  const explicarFallo = (error: unknown) => {
+    if (error instanceof ApiError && error.isForbidden) {
+      setAvisoCategorias(
+        'Solo un administrador puede crear, renombrar o eliminar categorías.',
+      );
+    }
+  };
+
+  const crearCategoria = useMutation({
+    mutationFn: () => inventoryApi.createCategory({ name: nombreCategoria.trim() }),
+    onSuccess: (categoria) => {
+      setCategoriasLocales((actual) => [...actual, categoria]);
+      actualizar('categoryId', categoria.id);
+      setNombreCategoria('');
+      setCreandoCategoria(false);
+      setAvisoCategorias(null);
+      toast.success(`Categoría «${categoria.name}» creada`);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.inventory.categories });
+    },
+    onError: explicarFallo,
+  });
+
+  const renombrarCategoria = useMutation({
+    mutationFn: (categoria: InventoryCategory) =>
+      inventoryApi.updateCategory(categoria.id, { name: nombreEditado.trim() }),
+    onSuccess: (categoria) => {
+      setCategoriasLocales((actual) => [...actual, categoria]);
+      setCategoriaEditando(null);
+      setNombreEditado('');
+      setAvisoCategorias(null);
+      toast.success(`Categoría renombrada a «${categoria.name}»`);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.inventory.categories });
+    },
+    onError: explicarFallo,
+  });
+
+  const eliminarCategoria = useMutation({
+    mutationFn: (categoria: InventoryCategory) => inventoryApi.removeCategory(categoria.id),
+    onSuccess: (respuesta, categoria) => {
+      setCategoriasBorradas((actual) => [...actual, categoria.id]);
+      if (datos.categoryId === categoria.id) actualizar('categoryId', '');
+      if (categoriaEditando === categoria.id) setCategoriaEditando(null);
+      setAvisoCategorias(null);
+      toast.success(respuesta.message || `Categoría «${categoria.name}» eliminada`);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.inventory.categories });
+    },
+    onError: explicarFallo,
+  });
+
+  const nombreCategoriaValido = nombreCategoria.trim().length >= 2;
+  const nombreEditadoValido = nombreEditado.trim().length >= 2;
+
   const guardar = useMutation({
     mutationFn: () => {
       const cuerpo = {
@@ -167,7 +277,9 @@ export function InventoryItemDialog({
         description: datos.description.trim() || undefined,
         condition: datos.condition,
         conditionNote: datos.conditionNote.trim() || undefined,
-        categoryId: datos.categoryId || undefined,
+        // Sin categoría viaja como null: así el backend la desasigna de
+        // verdad, en vez de dejar la que ya tenía.
+        categoryId: datos.categoryId || null,
         brand: datos.brand.trim() || undefined,
         model: datos.model.trim() || undefined,
         barcode: datos.barcode.trim() || undefined,
@@ -196,7 +308,7 @@ export function InventoryItemDialog({
     },
     onSuccess: (guardado) => {
       toast.success(
-        esEdicion ? `${guardado.name} actualizado` : `${guardado.name} agregado al catÃ¡logo`,
+        esEdicion ? `${guardado.name} actualizado` : `${guardado.name} agregado al catálogo`,
       );
       cambiarAbierto(false);
       onSaved();
@@ -214,13 +326,13 @@ export function InventoryItemDialog({
 
   if (minDistribuidor > distribuidor && distribuidor > 0) {
     problemas.push(
-      'El mÃ­nimo de distribuidor no puede ser mayor que su precio de venta.',
+      'El mínimo de distribuidor no puede ser mayor que su precio de venta.',
     );
   }
 
   if (minClienteFinal > clienteFinal && clienteFinal > 0) {
     problemas.push(
-      'El mÃ­nimo de cliente final no puede ser mayor que su precio de venta.',
+      'El mínimo de cliente final no puede ser mayor que su precio de venta.',
     );
   }
 
@@ -230,16 +342,16 @@ export function InventoryItemDialog({
     );
   }
 
-  // Vender por debajo del costo es una decisiÃ³n vÃ¡lida (liquidaciÃ³n),
+  // Vender por debajo del costo es una decisión válida (liquidación),
   // pero conviene decirlo en voz alta.
   const avisos: string[] = [];
 
   if (minDistribuidor > 0 && minDistribuidor < costo) {
-    avisos.push('El mÃ­nimo de distribuidor estÃ¡ por debajo del costo: se venderÃ­a con pÃ©rdida.');
+    avisos.push('El mínimo de distribuidor está por debajo del costo: se vendería con pérdida.');
   }
 
   if (minClienteFinal > 0 && minClienteFinal < costo) {
-    avisos.push('El mÃ­nimo de cliente final estÃ¡ por debajo del costo.');
+    avisos.push('El mínimo de cliente final está por debajo del costo.');
   }
 
   const margenDistribuidor =
@@ -261,10 +373,10 @@ export function InventoryItemDialog({
       <DialogContent className="max-w-3xl">
         <DialogHeader>
           <DialogTitle>
-            {esEdicion ? `Editar ${item?.name}` : 'Nuevo artÃ­culo de inventario'}
+            {esEdicion ? `Editar ${item?.name}` : 'Nuevo artículo de inventario'}
           </DialogTitle>
           <DialogDescription>
-            El mismo catÃ¡logo sirve para mercancÃ­a nueva y de segunda mano. Lo que las
+            El mismo catálogo sirve para mercancía nueva y de segunda mano. Lo que las
             distingue es la condición y, si aplica, la nota sobre su estado real.
           </DialogDescription>
         </DialogHeader>
@@ -273,10 +385,10 @@ export function InventoryItemDialog({
           <TabsList>
             <TabsTrigger value="datos">Identificación</TabsTrigger>
             <TabsTrigger value="precios">Precios</TabsTrigger>
-            <TabsTrigger value="existencias">Existencias y garantÃ­a</TabsTrigger>
+            <TabsTrigger value="existencias">Existencias y garantía</TabsTrigger>
           </TabsList>
 
-          {/* ================= IdentificaciÃ³n ================= */}
+          {/* ================= Identificación ================= */}
           <TabsContent value="datos" className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-[200px_1fr]">
               <div className="space-y-1.5">
@@ -335,38 +447,262 @@ export function InventoryItemDialog({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="categoria-articulo">CategorÃ­a</Label>
-                <Select
-                  value={datos.categoryId || undefined}
-                  onValueChange={(valor) => actualizar('categoryId', valor)}
-                >
-                  <SelectTrigger id="categoria-articulo">
-                    <SelectValue placeholder="Sin categorÃ­a" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {categories.map((categoria) => (
-                      <SelectItem key={categoria.id} value={categoria.id}>
-                        {categoria.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Label htmlFor="categoria-articulo">Categoría</Label>
+
+                <div className="flex items-center gap-2">
+                  <Select
+                    value={datos.categoryId || SIN_CATEGORIA}
+                    onValueChange={(valor) =>
+                      actualizar('categoryId', valor === SIN_CATEGORIA ? '' : valor)
+                    }
+                  >
+                    <SelectTrigger id="categoria-articulo" className="min-w-0 flex-1">
+                      <SelectValue placeholder="Sin categoría" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={SIN_CATEGORIA}>Sin categoría</SelectItem>
+
+                      {listaCategorias.map((categoria) => (
+                        <SelectItem key={categoria.id} value={categoria.id}>
+                          {categoria.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
+                  {/* Crear, renombrar y borrar son rutas de administrador:
+                      para los demás roles ni se muestran. */}
+                  {esAdmin && (
+                    <>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        title="Crear categoría"
+                        onClick={() => {
+                          setCreandoCategoria((actual) => !actual);
+                          setGestionandoCategorias(false);
+                        }}
+                      >
+                        <FolderPlus />
+                        <span className="sr-only">Crear categoría</span>
+                      </Button>
+
+                      <Button
+                        type="button"
+                        variant={gestionandoCategorias ? 'secondary' : 'outline'}
+                        size="icon"
+                        title="Gestionar categorías"
+                        onClick={() => {
+                          setGestionandoCategorias((actual) => !actual);
+                          setCreandoCategoria(false);
+                        }}
+                      >
+                        <Settings2 />
+                        <span className="sr-only">Gestionar categorías</span>
+                      </Button>
+                    </>
+                  )}
+                </div>
+
+                {/* Campo en línea: se escribe el nombre y queda seleccionada. */}
+                {esAdmin && creandoCategoria && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Input
+                      autoFocus
+                      aria-label="Nombre de la categoría nueva"
+                      value={nombreCategoria}
+                      onChange={(evento) => setNombreCategoria(evento.target.value)}
+                      onKeyDown={(evento) => {
+                        if (evento.key === 'Enter') {
+                          // Enter guarda sin enviar el formulario completo.
+                          evento.preventDefault();
+                          if (nombreCategoriaValido) crearCategoria.mutate();
+                        }
+
+                        if (evento.key === 'Escape') {
+                          // Escape cancela el campo, no cierra el diálogo.
+                          evento.preventDefault();
+                          evento.stopPropagation();
+                          setCreandoCategoria(false);
+                          setNombreCategoria('');
+                        }
+                      }}
+                      placeholder="Memorias RAM"
+                      className="min-w-[150px] flex-1"
+                    />
+
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={!nombreCategoriaValido}
+                      loading={crearCategoria.isPending}
+                      onClick={() => crearCategoria.mutate()}
+                    >
+                      Guardar
+                    </Button>
+
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setCreandoCategoria(false);
+                        setNombreCategoria('');
+                      }}
+                    >
+                      Cancelar
+                    </Button>
+                  </div>
+                )}
+
+                {/* Lista para borrar: una papelera por categoría. */}
+                {esAdmin && gestionandoCategorias && (
+                  <div className="space-y-1 rounded-md border p-2">
+                    {listaCategorias.length === 0 ? (
+                      <p className="px-1 text-xs text-muted-foreground">
+                        Todavía no hay categorías que eliminar.
+                      </p>
+                    ) : (
+                      listaCategorias.map((categoria) => (
+                        <div
+                          key={categoria.id}
+                          className="flex items-center justify-between gap-2"
+                        >
+                          {categoriaEditando === categoria.id ? (
+                            <>
+                              <Input
+                                autoFocus
+                                aria-label={`Nuevo nombre de ${categoria.name}`}
+                                value={nombreEditado}
+                                onChange={(evento) => setNombreEditado(evento.target.value)}
+                                onKeyDown={(evento) => {
+                                  if (evento.key === 'Enter') {
+                                    evento.preventDefault();
+                                    if (nombreEditadoValido) {
+                                      renombrarCategoria.mutate(categoria);
+                                    }
+                                  }
+
+                                  if (evento.key === 'Escape') {
+                                    // Escape deja el nombre como estaba y no
+                                    // cierra el diálogo del artículo.
+                                    evento.preventDefault();
+                                    evento.stopPropagation();
+                                    setCategoriaEditando(null);
+                                    setNombreEditado('');
+                                  }
+                                }}
+                                className="h-8 min-w-0 flex-1 text-sm"
+                              />
+
+                              <Button
+                                type="button"
+                                size="icon-sm"
+                                title="Guardar nombre"
+                                disabled={!nombreEditadoValido || renombrarCategoria.isPending}
+                                onClick={() => renombrarCategoria.mutate(categoria)}
+                              >
+                                <Check />
+                                <span className="sr-only">Guardar nombre</span>
+                              </Button>
+
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                title="Cancelar"
+                                onClick={() => {
+                                  setCategoriaEditando(null);
+                                  setNombreEditado('');
+                                }}
+                              >
+                                <X />
+                                <span className="sr-only">Cancelar</span>
+                              </Button>
+                            </>
+                          ) : (
+                            <>
+                              <span className="min-w-0 flex-1 truncate text-sm">
+                                {categoria.name}
+                              </span>
+
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                title={`Renombrar ${categoria.name}`}
+                                onClick={() => {
+                                  setCategoriaEditando(categoria.id);
+                                  setNombreEditado(categoria.name);
+                                }}
+                              >
+                                <Pencil />
+                                <span className="sr-only">
+                                  Renombrar {categoria.name}
+                                </span>
+                              </Button>
+
+                              <ConfirmDialog
+                                trigger={
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    title={`Eliminar ${categoria.name}`}
+                                  >
+                                    <Trash2 className="text-destructive" />
+                                    <span className="sr-only">
+                                      Eliminar {categoria.name}
+                                    </span>
+                                  </Button>
+                                }
+                                title={`¿Eliminar la categoría «${categoria.name}»?`}
+                                description="Solo se pueden eliminar categorías vacías: si tiene artículos o subcategorías, el servidor lo rechazará y nada se pierde."
+                                confirmLabel="Eliminar"
+                                destructive
+                                onConfirm={async () => {
+                                  // El error ya se muestra con sonner; aquí solo
+                                  // se evita que la promesa quede sin atender.
+                                  await eliminarCategoria
+                                    .mutateAsync(categoria)
+                                    .catch(() => undefined);
+                                }}
+                              />
+                            </>
+                          )}
+                        </div>
+                      ))
+                    )}
+
+                    <p className="px-1 pt-1 text-xs leading-relaxed text-muted-foreground">
+                      Una categoría con artículos o subcategorías no se puede
+                      eliminar: primero hay que moverlos.
+                    </p>
+                  </div>
+                )}
+
+                {avisoCategorias && (
+                  <p className="text-xs leading-relaxed text-destructive">
+                    {avisoCategorias}
+                  </p>
+                )}
               </div>
             </div>
 
-            {/* La nota de condiciÃ³n solo tiene sentido si no es nuevo. */}
+            {/* La nota de condición solo tiene sentido si no es nuevo. */}
             {datos.condition !== 'NEW' && (
               <div className="space-y-1.5">
-                <Label htmlFor="nota-condicion">Estado real del artí­culo</Label>
+                <Label htmlFor="nota-condicion">Estado real del artículo</Label>
                 <Textarea
                   id="nota-condicion"
                   rows={2}
                   value={datos.conditionNote}
                   onChange={(evento) => actualizar('conditionNote', evento.target.value)}
-                  placeholder="Horas de uso, salud de la baterÃ­a, sectores reasignados, detalles cosmÃ©ticosâ€¦"
+                  placeholder="Horas de uso, salud de la batería, sectores reasignados, detalles cosméticos…"
                 />
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  Se usa al vender segunda mano: deja claro quÃ© se estÃ¡ entregando y evita
+                  Se usa al vender segunda mano: deja claro qué se está entregando y evita
                   reclamos.
                 </p>
               </div>
@@ -429,7 +765,7 @@ export function InventoryItemDialog({
                 className="max-w-[200px]"
               />
               <p className="text-xs text-muted-foreground">
-                Es la base del margen. No se muestra a los tÃ©cnicos.
+                Es la base del margen. No se muestra a los técnicos.
               </p>
             </div>
 
@@ -455,7 +791,7 @@ export function InventoryItemDialog({
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="min-distribuidor">MÃ­nimo autorizado</Label>
+                  <Label htmlFor="min-distribuidor">Mínimo autorizado</Label>
                   <Input
                     id="min-distribuidor"
                     type="number"
@@ -497,7 +833,7 @@ export function InventoryItemDialog({
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="min-cliente">MÃ­nimo autorizado</Label>
+                  <Label htmlFor="min-cliente">Mínimo autorizado</Label>
                   <Input
                     id="min-cliente"
                     type="number"
@@ -574,7 +910,7 @@ export function InventoryItemDialog({
                   />
                   <p className="text-xs leading-relaxed text-muted-foreground">
                     Entra como movimiento de compra, para que el kardex cuadre desde el
-                    primer dí­a.
+                    primer día.
                   </p>
                 </div>
               )}
@@ -589,7 +925,7 @@ export function InventoryItemDialog({
                   onChange={(evento) => actualizar('reorderLevel', evento.target.value)}
                 />
                 <p className="text-xs text-muted-foreground">
-                  Con 0 no se avisa de este artÃ­culo.
+                  Con 0 no se avisa de este artículo.
                 </p>
               </div>
             </div>
@@ -601,7 +937,7 @@ export function InventoryItemDialog({
                   id="unidad"
                   value={datos.unit}
                   onChange={(evento) => actualizar('unit', evento.target.value)}
-                  placeholder="unidad, metro, cajaâ€¦"
+                  placeholder="unidad, metro, caja…"
                 />
               </div>
 
@@ -629,9 +965,9 @@ export function InventoryItemDialog({
 
             <div className="flex items-start justify-between gap-4 rounded-md border p-3">
               <div className="space-y-0.5">
-                <Label htmlFor="tiene-garantia">Se vende con garantÃ­a</Label>
+                <Label htmlFor="tiene-garantia">Se vende con garantía</Label>
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  Al venderlo o instalarlo se emitirÃ¡ el registro de garantÃ­a
+                  Al venderlo o instalarlo se emitirá el registro de garantía
                   correspondiente.
                 </p>
               </div>
@@ -647,7 +983,7 @@ export function InventoryItemDialog({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="meses-garantia-articulo">Meses de garantÃ­a</Label>
+              <Label htmlFor="meses-garantia-articulo">Meses de garantía</Label>
               <Input
                 id="meses-garantia-articulo"
                 type="number"
@@ -660,7 +996,7 @@ export function InventoryItemDialog({
               />
               {datos.condition !== 'NEW' && datos.hasWarranty && (
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  En segunda mano suele ofrecerse una garantÃ­a corta (1 a 3 meses) que cubra
+                  En segunda mano suele ofrecerse una garantía corta (1 a 3 meses) que cubra
                   solo el funcionamiento.
                 </p>
               )}
@@ -668,9 +1004,9 @@ export function InventoryItemDialog({
 
             <div className="flex items-start justify-between gap-4 rounded-md border p-3">
               <div className="space-y-0.5">
-                <Label htmlFor="control-serie">Se controla por nÃºmero de serie</Label>
+                <Label htmlFor="control-serie">Se controla por número de serie</Label>
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  Para equipos y discos, donde interesa saber quÃ© unidad concreta se vendio.
+                  Para equipos y discos, donde interesa saber qué unidad concreta se vendio.
                 </p>
               </div>
 
@@ -684,9 +1020,9 @@ export function InventoryItemDialog({
             {esEdicion && (
               <div className="flex items-start justify-between gap-4 rounded-md border p-3">
                 <div className="space-y-0.5">
-                  <Label htmlFor="activo">ArtÃ­culo activo</Label>
+                  <Label htmlFor="activo">Artículo activo</Label>
                   <p className="text-xs leading-relaxed text-muted-foreground">
-                    Al desactivarlo deja de aparecer en las bÃºsquedas de ordenes y ventas,
+                    Al desactivarlo deja de aparecer en las búsquedas de ordenes y ventas,
                     pero su historial se conserva.
                   </p>
                 </div>
@@ -710,7 +1046,7 @@ export function InventoryItemDialog({
             )}
           >
             <span className="text-muted-foreground">
-              Costo {formatMoney(costo)} Â· Distribuidor {formatMoney(distribuidor)} Â·
+              Costo {formatMoney(costo)} · Distribuidor {formatMoney(distribuidor)} ·
               Cliente final {formatMoney(clienteFinal)}
             </span>
             <span className="font-mono tabular-nums">
@@ -728,7 +1064,7 @@ export function InventoryItemDialog({
             loading={guardar.isPending}
             onClick={() => guardar.mutate()}
           >
-            {esEdicion ? 'Guardar cambios' : 'Crear artÃ­culo'}
+            {esEdicion ? 'Guardar cambios' : 'Crear artículo'}
           </Button>
         </DialogFooter>
       </DialogContent>

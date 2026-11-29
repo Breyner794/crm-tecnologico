@@ -1,4 +1,4 @@
-﻿import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { toast } from 'sonner';
@@ -25,7 +25,7 @@ interface StockMovementDialogProps {
   onSaved: () => void;
 }
 
-/** Movimientos manuales. Los de venta y orden los generan esos mÃ³dulos. */
+/** Movimientos manuales. Los de venta y orden los generan esos módulos. */
 const TIPOS: Array<{
   value: StockMovementType;
   label: string;
@@ -35,19 +35,19 @@ const TIPOS: Array<{
   {
     value: 'PURCHASE_IN',
     label: 'Entrada por compra',
-    hint: 'Llegá mercancí­a del proveedor',
+    hint: 'Llegó mercancía del proveedor',
     entrada: true,
   },
   {
     value: 'RETURN_IN',
     label: 'Devolución del cliente',
-    hint: 'El cliente regresá la pieza',
+    hint: 'El cliente regresó la pieza',
     entrada: true,
   },
   {
     value: 'ADJUST_IN',
     label: 'Ajuste positivo',
-    hint: 'El conteo fí­sico dio más de lo registrado',
+    hint: 'El conteo físico dio más de lo registrado',
     entrada: true,
   },
   {
@@ -59,13 +59,13 @@ const TIPOS: Array<{
   {
     value: 'WARRANTY_OUT',
     label: 'Reposición en garantía',
-    hint: 'Se entregá una unidad para cubrir una garantí­a',
+    hint: 'Se entregó una unidad para cubrir una garantía',
     entrada: false,
   },
   {
     value: 'TRANSFER_OUT',
     label: 'Traslado de salida',
-    hint: 'Se enviá a otra sede o bodega',
+    hint: 'Se envió a otra sede o bodega',
     entrada: false,
   },
 ];
@@ -74,9 +74,9 @@ const TIPOS: Array<{
  * Registro de una entrada o salida de existencias.
  *
  * Cada movimiento queda en el kardex con su responsable y la existencia
- * resultante, asÃ­ que el inventario siempre se puede reconstruir y
- * auditar. Una entrada por compra con costo distinto actualiza ademÃ¡s el
- * costo de referencia del artÃ­culo.
+ * resultante, así que el inventario siempre se puede reconstruir y
+ * auditar. Una entrada por compra con costo distinto actualiza además el
+ * costo de referencia del artículo.
  */
 export function StockMovementDialog({ item, trigger, onSaved }: StockMovementDialogProps) {
   const [abierto, setAbierto] = useState(false);
@@ -136,7 +136,7 @@ export function StockMovementDialog({ item, trigger, onSaved }: StockMovementDia
         <DialogHeader>
           <DialogTitle>Movimiento de existencias</DialogTitle>
           <DialogDescription>
-            {item.name} ({item.sku}) Â· existencia actual:{' '}
+            {item.name} ({item.sku}) · existencia actual:{' '}
             <span className="font-medium text-foreground">{item.stockQty}</span>{' '}
             {item.unit}
           </DialogDescription>
@@ -210,8 +210,8 @@ export function StockMovementDialog({ item, trigger, onSaved }: StockMovementDia
                   placeholder={String(item.costPrice ?? '')}
                 />
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  Si el proveedor cambiÃ³ el precio, esto actualiza el costo de referencia
-                  del artÃ­culo.
+                  Si el proveedor cambió el precio, esto actualiza el costo de referencia
+                  del artículo.
                 </p>
               </div>
             )}
@@ -243,7 +243,7 @@ export function StockMovementDialog({ item, trigger, onSaved }: StockMovementDia
             <div className="flex items-center justify-between rounded-md bg-muted/60 px-3 py-2.5 text-sm">
               <span className="text-muted-foreground">Existencia resultante</span>
               <span className="font-mono font-semibold tabular-nums">
-                {item.stockQty} â†’ {saldoResultante} {item.unit}
+                {item.stockQty} → {saldoResultante} {item.unit}
               </span>
             </div>
           )}

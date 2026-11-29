@@ -175,7 +175,8 @@ export function AuditPage() {
             </Select>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          {/* Dos campos de fecha no caben lado a lado en un teléfono. */}
+          <div className="grid gap-2 sm:grid-cols-2">
             <div className="space-y-1">
               <Label className="text-xs">Desde</Label>
               <DateField

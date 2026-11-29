@@ -189,6 +189,38 @@ export class MailService {
     });
   }
 
+  /**
+   * Correo al cliente armado con una plantilla editable del panel.
+   *
+   * Los códigos de verificación y de recuperación no pasan por aquí a
+   * propósito: son parte del acceso al sistema y no deben depender de
+   * un texto que alguien pueda editar o desactivar.
+   */
+  async sendFromTemplate(params: {
+    to: MailRecipient;
+    templateKey: string;
+    title: string;
+    subject: string;
+    body: string;
+    footerNote?: string;
+  }): Promise<void> {
+    const { subject, html, text } = plantillas.customerMessage({
+      companyName: this.companyName,
+      title: params.title,
+      subject: params.subject,
+      body: params.body,
+      footerNote: params.footerNote,
+    });
+
+    await this.dispatch({
+      to: [params.to],
+      subject,
+      html,
+      text,
+      tags: ['cliente', 'plantilla', params.templateKey],
+    });
+  }
+
   // ------------------------------------------------------------------
   //  Despacho
   // ------------------------------------------------------------------

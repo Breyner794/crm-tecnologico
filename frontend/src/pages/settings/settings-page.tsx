@@ -1,6 +1,15 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, Info, RefreshCw, Save, Settings as SettingsIcon } from 'lucide-react';
+import {
+  Building2,
+  ChevronRight,
+  FileText,
+  Info,
+  RefreshCw,
+  Save,
+  Settings as SettingsIcon,
+} from 'lucide-react';
 import { toast } from 'sonner';
 
 import { searchApi, settingsApi } from '@/api';
@@ -8,6 +17,7 @@ import { queryKeys } from '@/lib/query-client';
 import { formatDateTime } from '@/lib/utils';
 import { PageHeader } from '@/components/shared/page-header';
 import { SectionLoader } from '@/components/shared/full-page-loader';
+import { TagPrefixesCard } from '@/components/settings/tag-prefixes-card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -223,6 +233,36 @@ export function SettingsPage() {
           })}
         </CardContent>
       </Card>
+
+      {/* ================= Plantillas ================= */}
+
+      <Card>
+        <CardContent className="p-0">
+          <Link
+            to="/configuracion/plantillas"
+            className="flex items-center gap-3 p-4 transition-colors hover:bg-accent/50"
+          >
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+              <FileText className="size-4 text-primary" />
+            </div>
+
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <p className="text-sm font-medium">Plantillas de correos y documentos</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Los textos del comprobante de recepción, del documento de orden, de la
+                factura y de los correos al cliente, con marcadores que se reemplazan por
+                los datos reales.
+              </p>
+            </div>
+
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+          </Link>
+        </CardContent>
+      </Card>
+
+      {/* ================= Etiqueta interna ================= */}
+
+      <TagPrefixesCard />
 
       {/* ================= Mantenimiento ================= */}
 

@@ -118,6 +118,13 @@ services:
 
       MAX_LOGIN_ATTEMPTS: ${MAX_LOGIN_ATTEMPTS:-5}
       LOCKOUT_MINUTES: ${LOCKOUT_MINUTES:-15}
+
+      # Códigos de confirmación de cuenta y de recuperación de contraseña.
+      # Explícitos aquí para poder ampliarlos sin reconstruir la imagen:
+      # con correo lento, 30 minutos se quedan cortos.
+      VERIFICATION_CODE_TTL_MINUTES: ${VERIFICATION_CODE_TTL_MINUTES:-60}
+      VERIFICATION_CODE_LENGTH: ${VERIFICATION_CODE_LENGTH:-6}
+
       PASSWORD_MIN_LENGTH: ${PASSWORD_MIN_LENGTH:-10}
       THROTTLE_TTL_SECONDS: ${THROTTLE_TTL_SECONDS:-60}
       THROTTLE_LIMIT: ${THROTTLE_LIMIT:-120}

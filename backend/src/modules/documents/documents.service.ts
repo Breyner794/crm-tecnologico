@@ -5,6 +5,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { MoneyService } from '../../common/services/money.service';
 import { SettingsService } from '../settings/settings.service';
+import { TemplatesService } from '../templates/templates.service';
 import {
   ETIQUETAS_ESTADO,
   ETIQUETAS_PRIORIDAD,
@@ -39,6 +40,7 @@ export class DocumentsService {
     private readonly prisma: PrismaService,
     private readonly money: MoneyService,
     private readonly settings: SettingsService,
+    private readonly templates: TemplatesService,
     private readonly config: ConfigService,
   ) {}
 
@@ -58,7 +60,22 @@ export class DocumentsService {
 
     if (!orden || orden.deletedAt) throw new NotFoundException('La orden no existe');
 
-    const aviso = await this.settings.get<string>('documentos.textoRecepcion', '');
+    // El texto narrativo y el pie los manda la plantilla activa; si no
+    // hay plantilla se usan los ajustes de siempre, para que la
+    // generación del PDF nunca dependa de ella.
+    const plantilla = await this.templates.renderForDocument('orden.recepcion', {
+      orderId: orden.id,
+    });
+
+    const aviso =
+      plantilla?.body?.trim() ||
+      (await this.settings.get<string>('documentos.textoRecepcion', ''));
+
+    const pie =
+      plantilla?.footerNote?.trim() ||
+      `Conserva este comprobante y tu número de orden ${orden.orderNumber}: lo ` +
+        `necesitarás para consultar el avance y para retirar el equipo.`;
+
     const pdf = new PdfBuilder(this.empresa(), {
       title: `Comprobante de recepción ${orden.orderNumber}`,
       subject: 'Recepción de equipo para servicio técnico',
@@ -144,10 +161,7 @@ export class DocumentsService {
 
     if (aviso) pdf.notice(aviso);
 
-    pdf.notice(
-      `Conserva este comprobante y tu número de orden ${orden.orderNumber}: lo ` +
-        `necesitarás para consultar el avance y para retirar el equipo.`,
-    );
+    pdf.notice(pie);
 
     pdf.signatures(['Firma del cliente', 'Firma de quien recibe']);
     pdf.footer(`${this.empresa().name} — Comprobante de recepción ${orden.orderNumber}`);
@@ -181,7 +195,16 @@ export class DocumentsService {
 
     if (!orden || orden.deletedAt) throw new NotFoundException('La orden no existe');
 
-    const textoGarantia = await this.settings.get<string>('documentos.textoGarantia', '');
+    const plantilla = await this.templates.renderForDocument('orden.entrega', {
+      orderId: orden.id,
+    });
+
+    const textoGarantia =
+      plantilla?.body?.trim() ||
+      (await this.settings.get<string>('documentos.textoGarantia', ''));
+
+    const pieLegal = plantilla?.footerNote?.trim();
+
     const pdf = new PdfBuilder(this.empresa(), {
       title: `Orden de servicio ${orden.orderNumber}`,
       subject: 'Informe de servicio técnico',
@@ -320,6 +343,7 @@ export class DocumentsService {
     }
 
     if (textoGarantia) pdf.notice(textoGarantia);
+    if (pieLegal) pdf.notice(pieLegal);
 
     pdf.signatures(['Firma del cliente', 'Firma del taller']);
     pdf.footer(`${this.empresa().name} — Orden ${orden.orderNumber}`);
@@ -347,7 +371,16 @@ export class DocumentsService {
 
     if (!venta || venta.deletedAt) throw new NotFoundException('La venta no existe');
 
-    const textoGarantia = await this.settings.get<string>('documentos.textoGarantia', '');
+    const plantilla = await this.templates.renderForDocument('venta.factura', {
+      saleId: venta.id,
+    });
+
+    const textoGarantia =
+      plantilla?.body?.trim() ||
+      (await this.settings.get<string>('documentos.textoGarantia', ''));
+
+    const pieLegal = plantilla?.footerNote?.trim();
+
     const pdf = new PdfBuilder(this.empresa(), {
       title: `Comprobante de venta ${venta.saleNumber}`,
       subject: 'Comprobante de venta',
@@ -443,6 +476,7 @@ export class DocumentsService {
     }
 
     if (textoGarantia) pdf.notice(textoGarantia);
+    if (pieLegal) pdf.notice(pieLegal);
 
     pdf.signatures(['Firma del cliente', 'Firma del vendedor']);
     pdf.footer(`${this.empresa().name} — Venta ${venta.saleNumber}`);

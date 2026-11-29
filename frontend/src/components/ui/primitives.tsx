@@ -81,7 +81,10 @@ const TabsList = React.forwardRef<
   <TabsPrimitive.List
     ref={ref}
     className={cn(
-      'inline-flex h-9 items-center justify-start gap-1 rounded-lg bg-muted p-1 text-muted-foreground',
+      'inline-flex h-9 max-w-full items-center justify-start gap-1 rounded-lg bg-muted p-1 text-muted-foreground',
+      // Con muchas pestañas en un teléfono, la lista se desliza en
+      // horizontal; sin esto empujaba el ancho de toda la página.
+      'overflow-x-auto no-scrollbar',
       className,
     )}
     {...props}

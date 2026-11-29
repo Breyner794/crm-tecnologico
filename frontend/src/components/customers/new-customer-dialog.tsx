@@ -1,9 +1,12 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { MessageCircle } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { customersApi } from '@/api';
 import { queryKeys } from '@/lib/query-client';
+import { cn } from '@/lib/utils';
+import { esNumeroWhatsAppProbable } from '@/lib/whatsapp';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -98,6 +101,7 @@ export function NewCustomerDialog({
   };
 
   const esEmpresa = tipo === 'BUSINESS' || tipo === 'DISTRIBUTOR';
+  const sirveParaWhatsApp = esNumeroWhatsAppProbable(telefono);
   const puedeCrear = nombre.trim().length >= 3 && telefono.trim().length >= 6;
 
   return (
@@ -175,7 +179,22 @@ export function NewCustomerDialog({
                 value={telefono}
                 onChange={(evento) => setTelefono(evento.target.value)}
                 placeholder="+57 300 000 0000"
+                aria-describedby="telefono-whatsapp"
               />
+              <p
+                id="telefono-whatsapp"
+                className={cn(
+                  'flex items-start gap-1.5 text-xs leading-relaxed',
+                  sirveParaWhatsApp
+                    ? 'text-emerald-700 dark:text-emerald-400'
+                    : 'text-muted-foreground',
+                )}
+              >
+                <MessageCircle className="mt-0.5 size-3.5 shrink-0" />
+                {sirveParaWhatsApp
+                  ? 'A este número se le podrá enviar el seguimiento por WhatsApp.'
+                  : 'Si es un celular, a este número se le podrá enviar el seguimiento por WhatsApp.'}
+              </p>
             </div>
 
             <div className="space-y-1.5">

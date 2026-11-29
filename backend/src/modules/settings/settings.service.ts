@@ -57,7 +57,7 @@ export const AJUSTES_POR_DEFECTO: Array<{
 ];
 
 /**
- * Ajustes editables desde la interfaz, para no tener que redespleg­ar por
+ * Ajustes editables desde la interfaz, para no tener que redesplegar por
  * cambiar un texto. Los marcados como públicos se pueden leer sin
  * sesión, porque alimentan el tablero y la página de seguimiento.
  */

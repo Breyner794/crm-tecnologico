@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   ChevronDown,
@@ -27,6 +27,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { GlobalSearch } from '@/components/shared/global-search';
+import { SectionLoader } from '@/components/shared/full-page-loader';
 
 const NOMBRE_APP = import.meta.env.VITE_APP_NAME ?? 'CRM Tecnológico';
 
@@ -57,7 +58,10 @@ export function AppLayout() {
       <aside
         className={cn(
           'fixed inset-y-0 left-0 z-40 flex w-60 flex-col border-r bg-background transition-transform lg:static lg:translate-x-0',
-          menuAbierto ? 'translate-x-0' : '-translate-x-full',
+          // Cerrado en teléfono queda invisible, no solo fuera de la
+          // pantalla: si no, sus enlaces siguen recibiendo el foco con el
+          // tabulador y el lector de pantalla los anuncia.
+          menuAbierto ? 'translate-x-0' : '-translate-x-full invisible lg:visible',
         )}
       >
         <div className="flex h-14 items-center justify-between gap-2 border-b px-4">
@@ -231,7 +235,14 @@ export function AppLayout() {
 
         <main className="flex-1 px-4 py-6 sm:px-6" key={location.pathname}>
           <div className="mx-auto w-full max-w-[1400px] animate-fade-in">
-            <Outlet />
+            {/*
+              El límite de suspensión va aquí y no en las rutas: mientras
+              llega el archivo de la pantalla, el menú y la cabecera siguen
+              en pie en vez de parpadear toda la página.
+            */}
+            <Suspense fallback={<SectionLoader message="Cargando la pantalla…" />}>
+              <Outlet />
+            </Suspense>
           </div>
         </main>
       </div>

@@ -14,6 +14,8 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AdminOnly, Audit, CurrentUser } from '../../common/decorators';
 import type { AuthenticatedUser } from '../../common/decorators';
 import { EquipmentService } from './equipment.service';
+import { EquipmentTagsService } from './equipment-tags.service';
+import { CheckTagDto, CreateTagPrefixDto } from './dto/equipment-tag.dto';
 import {
   CreateEquipmentDto,
   QueryEquipmentDto,
@@ -26,7 +28,49 @@ import {
 @AdminOnly()
 @Controller({ path: 'equipos', version: '1' })
 export class EquipmentController {
-  constructor(private readonly equipment: EquipmentService) {}
+  constructor(
+    private readonly equipment: EquipmentService,
+    private readonly tags: EquipmentTagsService,
+  ) {}
+
+  // ------------------------------------------------------------------
+  //  Etiqueta interna
+  //
+  //  Estas rutas van antes de `:id`: con el orden contrario, Nest
+  //  interpretaría «etiquetas» como un identificador.
+  // ------------------------------------------------------------------
+
+  @Get('etiquetas/prefijos')
+  @ApiOperation({ summary: 'Consecutivos de etiqueta interna configurados' })
+  listTagPrefixes() {
+    return this.tags.listarPrefijos();
+  }
+
+  @Post('etiquetas/prefijos')
+  @ApiOperation({ summary: 'Crear un consecutivo de etiqueta interna' })
+  @Audit({ action: 'equipment.tag_prefix_created', entity: 'Setting' })
+  createTagPrefix(@Body() dto: CreateTagPrefixDto, @CurrentUser() actor: AuthenticatedUser) {
+    return this.tags.crearPrefijo(dto, actor);
+  }
+
+  @Delete('etiquetas/prefijos/:prefix')
+  @ApiOperation({ summary: 'Quitar un consecutivo (los equipos rotulados no se tocan)' })
+  @Audit({ action: 'equipment.tag_prefix_deleted', entity: 'Setting' })
+  removeTagPrefix(@Param('prefix') prefix: string, @CurrentUser() actor: AuthenticatedUser) {
+    return this.tags.eliminarPrefijo(prefix, actor);
+  }
+
+  @Get('etiquetas/sugerir/:prefix')
+  @ApiOperation({ summary: 'Siguiente etiqueta libre de un consecutivo' })
+  suggestTag(@Param('prefix') prefix: string) {
+    return this.tags.sugerir(prefix);
+  }
+
+  @Get('etiquetas/disponible')
+  @ApiOperation({ summary: 'Comprobar que una etiqueta no esté repetida' })
+  checkTag(@Query() query: CheckTagDto) {
+    return this.tags.verificarDisponible(query.valor, query.equipoId);
+  }
 
   @Post()
   @ApiOperation({ summary: 'Registrar un equipo y enlazarlo a un cliente' })

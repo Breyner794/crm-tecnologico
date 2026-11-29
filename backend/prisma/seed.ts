@@ -25,6 +25,7 @@ import {
   UserRole,
 } from '@prisma/client';
 import * as argon2 from 'argon2';
+import { PLANTILLAS_POR_DEFECTO } from '../src/modules/templates/templates.defaults';
 import { randomBytes } from 'node:crypto';
 import * as dotenv from 'dotenv';
 
@@ -227,7 +228,35 @@ async function seedSettings() {
 }
 
 // ---------------------------------------------------------------------
-//  3. Categorías
+//  3. Plantillas de correos y documentos
+// ---------------------------------------------------------------------
+
+async function seedTemplates() {
+  seccion('Plantillas');
+
+  let creadas = 0;
+
+  for (const plantilla of PLANTILLAS_POR_DEFECTO) {
+    const existente = await prisma.documentTemplate.findUnique({
+      where: { key: plantilla.key },
+    });
+
+    // Nunca se sobrescribe: si el administrador ya editó el texto, su
+    // versión manda. Para volver al original está «Restaurar».
+    if (existente) continue;
+
+    await prisma.documentTemplate.create({ data: { ...plantilla, isDefault: true } });
+    creadas += 1;
+  }
+
+  log(
+    `${creadas} plantilla(s) creada(s), ` +
+      `${PLANTILLAS_POR_DEFECTO.length - creadas} ya existía(n)`,
+  );
+}
+
+// ---------------------------------------------------------------------
+//  4. Categorías
 // ---------------------------------------------------------------------
 
 async function seedInventoryCategories() {
@@ -1039,6 +1068,7 @@ async function main() {
 
   const admin = await seedAdmin();
   await seedSettings();
+  await seedTemplates();
 
   const categoriasInventario = await seedInventoryCategories();
   const categoriasAyuda = await seedHelpCategories();

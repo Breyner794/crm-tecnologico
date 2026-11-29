@@ -86,6 +86,29 @@ const filaDato = (etiqueta: string, valor: string) =>
      <td style="padding:7px 0;font-size:13px;font-weight:550;vertical-align:top;">${escapeHtml(valor)}</td>
    </tr>`;
 
+/**
+ * Convierte el texto plano de una plantilla en párrafos HTML. Se escapa
+ * antes de enlazar, para que un cuerpo con «<» no rompa el mensaje; los
+ * enlaces se detectan después sobre el texto ya escapado.
+ */
+function parrafosDesdeTexto(texto: string): string {
+  return texto
+    .split(/\n{2,}/)
+    .map((bloque) => bloque.trim())
+    .filter(Boolean)
+    .map((bloque) => {
+      const escapado = escapeHtml(bloque)
+        .replace(
+          /(https?:\/\/[^\s<]+)/g,
+          `<a href="$1" style="color:${COLORES.acento};">$1</a>`,
+        )
+        .replace(/\n/g, '<br>');
+
+      return parrafo(escapado);
+    })
+    .join('');
+}
+
 const tabla = (filas: string) =>
   `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 18px;border-top:1px solid ${COLORES.borde};">${filas}</table>`;
 
@@ -271,6 +294,30 @@ export const plantillas = {
         footerNote: 'Si el enlace no funciona, consulta con tu número de orden en nuestra página de seguimiento.',
       }),
       text: `Hola ${params.customerName}. Tu orden ${params.orderNumber} quedó registrada. Consulta el avance en: ${params.trackingUrl}`,
+    };
+  },
+
+  /**
+   * Mensaje al cliente armado con una plantilla editable del panel. El
+   * cuerpo llega ya renderizado y en texto plano: aquí solo se maqueta.
+   */
+  customerMessage(params: {
+    companyName: string;
+    title: string;
+    subject: string;
+    body: string;
+    footerNote?: string;
+  }): { subject: string; html: string; text: string } {
+    return {
+      subject: params.subject,
+      html: layout({
+        title: params.title,
+        preheader: params.body.slice(0, 120),
+        companyName: params.companyName,
+        body: parrafosDesdeTexto(params.body),
+        footerNote: params.footerNote,
+      }),
+      text: params.footerNote ? `${params.body}\n\n${params.footerNote}` : params.body,
     };
   },
 

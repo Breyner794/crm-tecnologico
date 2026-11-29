@@ -161,6 +161,24 @@ enum VerificationPurpose {
   EMAIL_CHANGE
 }
 
+/// Por dónde sale el texto de la plantilla.
+enum TemplateChannel {
+  EMAIL     // Correo al cliente
+  DOCUMENT  // PDF imprimible
+  WHATSAPP  // Mensaje para copiar o enviar por WhatsApp
+}
+
+/// Momento del negocio al que pertenece la plantilla. Determina qué
+/// marcadores tiene sentido ofrecer al editarla.
+enum TemplateKind {
+  ORDER_INTAKE    // Recepción del equipo
+  ORDER_PROGRESS  // Avance del trabajo
+  ORDER_DELIVERY  // Entrega del equipo
+  SALE_INVOICE    // Venta / factura simple
+  WARRANTY        // Garantía
+  GENERIC         // Cualquier otro texto
+}
+
 // ---------------------------------------------------------------------
 //  USUARIOS, ROLES Y SEGURIDAD
 //  Solo el personal interno tiene cuenta. Los clientes consultan por
@@ -218,6 +236,7 @@ model User {
   stockMovements       StockMovement[]
   helpResources        HelpResource[]
   inventoryItemsCreated InventoryItem[]     @relation("ItemCreatedBy")
+  templatesUpdated     DocumentTemplate[]
 
   @@index([role, isActive])
   @@index([email])
@@ -978,6 +997,42 @@ model Setting {
   updatedAt   DateTime @updatedAt
 
   @@map("settings")
+}
+
+/// Plantilla editable de los textos que el taller envía o imprime:
+/// correos al cliente, comprobantes y la factura simple. Los marcadores
+/// del tipo `{{cliente.nombre}}` se sustituyen al renderizar, de modo
+/// que cambiar un texto no obliga a tocar código.
+model DocumentTemplate {
+  id          String          @id @default(uuid()) @db.Uuid
+  /// Clave legible con la que el código pide la plantilla:
+  /// `orden.recepcion`, `venta.factura`, `correo.seguimiento`.
+  key         String          @unique
+  name        String
+  channel     TemplateChannel @default(DOCUMENT)
+  kind        TemplateKind    @default(GENERIC)
+
+  /// Asunto: solo tiene sentido en el canal de correo.
+  subject     String?
+  /// Cuerpo con marcadores, en texto plano con saltos de línea.
+  body        String
+  /// Pie legal o nota de cierre, que se imprime aparte del cuerpo.
+  footerNote  String?
+
+  isActive    Boolean         @default(true)
+  /// true en las plantillas de fábrica: se pueden restaurar a su texto
+  /// original y no se permite borrarlas.
+  isDefault   Boolean         @default(false)
+
+  updatedById String?         @db.Uuid
+  updatedBy   User?           @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([channel, kind])
+  @@index([isActive])
+  @@map("document_templates")
 }
 
 /// Secuencias por año para los números legibles (órdenes, ventas,

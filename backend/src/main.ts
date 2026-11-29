@@ -96,6 +96,7 @@ async function bootstrap() {
       .addTag('auditoria', 'Registro de actividad')
       .addTag('errores', 'Registro de errores críticos')
       .addTag('ayuda', 'Enlaces y documentación técnica')
+      .addTag('plantillas', 'Plantillas de correos y documentos')
       .addTag('publico', 'Seguimiento del cliente y tablero de pendientes')
       .build();
 

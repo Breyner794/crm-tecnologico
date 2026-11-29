@@ -10,7 +10,10 @@ import { del, download, get, openInNewTab, patch, post, put } from '@/lib/api-cl
 import type {
   AuditLog,
   Customer,
+  DocumentTemplate,
   Equipment,
+  EquipmentTagCheck,
+  EquipmentTagPrefix,
   ErrorLog,
   ErrorSummary,
   GlobalSearchResult,
@@ -37,6 +40,10 @@ import type {
   SettingsResponse,
   StaffPerformance,
   StockMovement,
+  TemplateChannel,
+  TemplateKind,
+  TemplateMarkersResponse,
+  TemplatePreview,
   TrackingResult,
   User,
   Warranty,
@@ -176,6 +183,24 @@ export const equipmentApi = {
     patch<Equipment>(`/equipos/${id}/trasladar`, { newCustomerId, reason }),
 
   remove: (id: string) => del<Equipment>(`/equipos/${id}`),
+
+  // --- Etiqueta interna ---
+
+  tagPrefixes: () => get<EquipmentTagPrefix[]>('/equipos/etiquetas/prefijos'),
+
+  createTagPrefix: (body: Query) =>
+    post<EquipmentTagPrefix>('/equipos/etiquetas/prefijos', body),
+
+  removeTagPrefix: (prefix: string) =>
+    del<{ message: string }>(`/equipos/etiquetas/prefijos/${encodeURIComponent(prefix)}`),
+
+  suggestTag: (prefix: string) =>
+    get<{ prefix: string; siguiente: string; usados: number; ultima: string | null }>(
+      `/equipos/etiquetas/sugerir/${encodeURIComponent(prefix)}`,
+    ),
+
+  checkTag: (valor: string, equipoId?: string) =>
+    get<EquipmentTagCheck>('/equipos/etiquetas/disponible', clean({ valor, equipoId })),
 };
 
 // ---------------------------------------------------------------------
@@ -434,6 +459,41 @@ export const settingsApi = {
   get: () => get<SettingsResponse>('/configuracion'),
 
   set: (key: string, value: unknown) => put(`/configuracion/${key}`, { value }),
+};
+
+/**
+ * Plantillas de los textos que el taller envía o imprime. Se
+ * identifican por su clave legible (`orden.recepcion`), no por el id.
+ */
+export const templatesApi = {
+  list: (params?: { channel?: TemplateChannel; kind?: TemplateKind }) =>
+    get<DocumentTemplate[]>('/plantillas', clean(params)),
+
+  markers: (kind?: TemplateKind) =>
+    get<TemplateMarkersResponse>('/plantillas/marcadores', clean({ kind })),
+
+  byKey: (key: string) => get<DocumentTemplate>(`/plantillas/${encodeURIComponent(key)}`),
+
+  create: (body: Query) => post<DocumentTemplate>('/plantillas', body),
+
+  update: (key: string, body: Query) =>
+    patch<DocumentTemplate>(`/plantillas/${encodeURIComponent(key)}`, body),
+
+  remove: (key: string) =>
+    del<{ message: string }>(`/plantillas/${encodeURIComponent(key)}`),
+
+  /** Renderiza con datos de ejemplo, o con una orden o venta real. */
+  preview: (key: string, body: { orderId?: string; saleId?: string } = {}) =>
+    post<TemplatePreview>(`/plantillas/${encodeURIComponent(key)}/vista-previa`, body),
+
+  restore: (key: string) =>
+    post<DocumentTemplate>(`/plantillas/${encodeURIComponent(key)}/restaurar`, {}),
+
+  sendEmail: (key: string, body: Query) =>
+    post<{ message: string; missingMarkers: string[] }>(
+      `/plantillas/${encodeURIComponent(key)}/enviar-correo`,
+      body,
+    ),
 };
 
 export const searchApi = {

@@ -31,6 +31,9 @@ interface RequestContext {
 /** Máximo de intentos fallidos al escribir un código antes de anularlo. */
 const MAX_INTENTOS_CODIGO = 5;
 
+/** Códigos del mismo propósito que pueden convivir vigentes. */
+const MAX_CODIGOS_VIGENTES = 3;
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
@@ -94,12 +97,26 @@ export class AuthService {
     }
 
     if (!user.emailVerifiedAt) {
-      // Se reenvía el código para que la persona pueda continuar sin
-      // tener que pedírselo a nadie.
-      await this.sendVerificationCode(user);
+      // Solo se envía un código nuevo si no queda ninguno vigente. Antes
+      // se reenviaba en cada intento, y como cada emisión anulaba la
+      // anterior, el código que la persona tenía delante dejaba de
+      // servir justo por haber intentado entrar.
+      const yaTieneCodigo = await this.tieneCodigoVigente(
+        user.id,
+        VerificationPurpose.EMAIL_VERIFICATION,
+      );
+
+      if (!yaTieneCodigo) {
+        await this.sendVerificationCode(user);
+      }
+
       throw new ForbiddenException(
-        'Debes confirmar tu correo antes de iniciar sesión. Te enviamos un ' +
-          'código nuevo a tu bandeja de entrada.',
+        yaTieneCodigo
+          ? 'Debes confirmar tu correo antes de iniciar sesión. Usa el código ' +
+            'que te enviamos; si no lo encuentras, pide uno nuevo desde la ' +
+            'pantalla de confirmación.'
+          : 'Debes confirmar tu correo antes de iniciar sesión. Te enviamos un ' +
+            'código nuevo a tu bandeja de entrada.',
       );
     }
 
@@ -434,73 +451,129 @@ export class AuthService {
   // ==================================================================
 
   /**
-   * Emite un código y anula los anteriores del mismo propósito, para que
-   * solo el último recibido sirva.
+   * Emite un código nuevo.
+   *
+   * Los códigos anteriores que todavía no hayan vencido siguen siendo
+   * válidos a propósito. Antes se anulaban en el acto, y eso producía el
+   * caso que más desconcierta a quien acaba de recibir su cuenta: el
+   * administrador la crea (llega el código A), la persona intenta entrar
+   * antes de confirmar —el inicio de sesión reenvía un código nuevo—, y
+   * al escribir el código A que tiene a la vista el sistema respondía
+   * «el código no es válido o ya venció». Se conservan los
+   * `MAX_CODIGOS_VIGENTES` más recientes para que un reenvío no abra una
+   * ventana indefinida de códigos probables.
    */
   private async issueCode(userId: string, purpose: VerificationPurpose): Promise<string> {
     const code = this.crypto.generateVerificationCode();
+    const ahora = new Date();
 
-    await this.prisma.$transaction([
-      this.prisma.verificationCode.updateMany({
-        where: { userId, purpose, consumedAt: null },
-        data: { consumedAt: new Date() },
-      }),
-      this.prisma.verificationCode.create({
-        data: {
-          userId,
-          purpose,
-          codeHash: this.crypto.hashToken(code),
-          expiresAt: new Date(Date.now() + this.codeTtlMinutes * 60000),
-        },
-      }),
-    ]);
+    await this.prisma.verificationCode.create({
+      data: {
+        userId,
+        purpose,
+        codeHash: this.crypto.hashToken(code),
+        expiresAt: new Date(ahora.getTime() + this.codeTtlMinutes * 60000),
+      },
+    });
+
+    await this.descartarCodigosSobrantes(userId, purpose);
 
     return code;
   }
 
   /**
+   * ¿Hay un código vigente que la persona ya recibió por correo? Se usa
+   * para no inundar la bandeja con un código nuevo en cada intento de
+   * inicio de sesión de una cuenta sin confirmar.
+   */
+  private async tieneCodigoVigente(
+    userId: string,
+    purpose: VerificationPurpose,
+  ): Promise<boolean> {
+    const vigente = await this.prisma.verificationCode.findFirst({
+      where: {
+        userId,
+        purpose,
+        consumedAt: null,
+        expiresAt: { gt: new Date() },
+        attempts: { lt: MAX_INTENTOS_CODIGO },
+      },
+      select: { id: true },
+    });
+
+    return vigente !== null;
+  }
+
+  /** Cierra los códigos vencidos y deja solo los más recientes. */
+  private async descartarCodigosSobrantes(
+    userId: string,
+    purpose: VerificationPurpose,
+  ): Promise<void> {
+    const ahora = new Date();
+
+    await this.prisma.verificationCode.updateMany({
+      where: { userId, purpose, consumedAt: null, expiresAt: { lte: ahora } },
+      data: { consumedAt: ahora },
+    });
+
+    const vigentes = await this.prisma.verificationCode.findMany({
+      where: { userId, purpose, consumedAt: null },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true },
+      skip: MAX_CODIGOS_VIGENTES,
+    });
+
+    if (vigentes.length === 0) return;
+
+    await this.prisma.verificationCode.updateMany({
+      where: { id: { in: vigentes.map((c) => c.id) } },
+      data: { consumedAt: ahora },
+    });
+  }
+
+  /**
    * Valida y consume el código. Cuenta los intentos fallidos para que no
    * se pueda probar un código de 6 dígitos por fuerza bruta.
+   *
+   * Se comparan todos los códigos vigentes del mismo propósito, no solo
+   * el último emitido: si hubo un reenvío, el código del primer correo
+   * sigue sirviendo mientras no venza.
    */
   private async consumeCode(
     userId: string,
     purpose: VerificationPurpose,
     code: string,
   ): Promise<void> {
-    const registro = await this.prisma.verificationCode.findFirst({
+    const limpio = code.replace(/[^0-9]/g, '');
+    const hash = this.crypto.hashToken(limpio);
+    const ahora = new Date();
+
+    const pendientes = await this.prisma.verificationCode.findMany({
       where: { userId, purpose, consumedAt: null },
       orderBy: { createdAt: 'desc' },
+      take: MAX_CODIGOS_VIGENTES,
     });
 
-    const mensajeGenerico = 'El código no es válido o ya venció. Solicita uno nuevo.';
+    const coincidencia = pendientes.find((registro) =>
+      this.crypto.safeEquals(hash, registro.codeHash),
+    );
 
-    if (!registro) throw new BadRequestException(mensajeGenerico);
+    // --- El código escrito no corresponde a ninguno emitido ---
+    if (!coincidencia) {
+      const masReciente = pendientes[0];
 
-    if (registro.expiresAt < new Date()) {
+      if (!masReciente) {
+        throw new BadRequestException(
+          'No hay ningún código pendiente para esta cuenta. Solicita uno nuevo.',
+        );
+      }
+
       await this.prisma.verificationCode.update({
-        where: { id: registro.id },
-        data: { consumedAt: new Date() },
-      });
-      throw new BadRequestException(mensajeGenerico);
-    }
-
-    if (registro.attempts >= MAX_INTENTOS_CODIGO) {
-      await this.prisma.verificationCode.update({
-        where: { id: registro.id },
-        data: { consumedAt: new Date() },
-      });
-      throw new BadRequestException(
-        'Se agotaron los intentos para este código. Solicita uno nuevo.',
-      );
-    }
-
-    if (!this.crypto.safeEquals(this.crypto.hashToken(code), registro.codeHash)) {
-      await this.prisma.verificationCode.update({
-        where: { id: registro.id },
+        where: { id: masReciente.id },
         data: { attempts: { increment: 1 } },
       });
 
-      const restantes = MAX_INTENTOS_CODIGO - (registro.attempts + 1);
+      const restantes = MAX_INTENTOS_CODIGO - (masReciente.attempts + 1);
       throw new BadRequestException(
         restantes > 0
           ? `El código no coincide. Te quedan ${restantes} intento${restantes === 1 ? '' : 's'}.`
@@ -508,9 +581,31 @@ export class AuthService {
       );
     }
 
-    await this.prisma.verificationCode.update({
-      where: { id: registro.id },
-      data: { consumedAt: new Date() },
+    // --- Coincide, pero ya no sirve ---
+    if (coincidencia.expiresAt < ahora) {
+      await this.prisma.verificationCode.update({
+        where: { id: coincidencia.id },
+        data: { consumedAt: ahora },
+      });
+      throw new BadRequestException(
+        `Ese código venció (duraba ${this.codeTtlMinutes} minutos). Solicita uno nuevo.`,
+      );
+    }
+
+    if (coincidencia.attempts >= MAX_INTENTOS_CODIGO) {
+      await this.prisma.verificationCode.update({
+        where: { id: coincidencia.id },
+        data: { consumedAt: ahora },
+      });
+      throw new BadRequestException(
+        'Se agotaron los intentos para este código. Solicita uno nuevo.',
+      );
+    }
+
+    // --- Correcto: se consume este y se cierran los demás pendientes ---
+    await this.prisma.verificationCode.updateMany({
+      where: { userId, purpose, consumedAt: null },
+      data: { consumedAt: ahora },
     });
   }
 

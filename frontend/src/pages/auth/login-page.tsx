@@ -62,8 +62,9 @@ export function LoginPage() {
       if (error instanceof ApiError) {
         setErrorGeneral(error.message);
 
-        // El backend responde 403 y reenvía el código cuando la cuenta
-        // está sin confirmar: conviene llevar a la pantalla del código.
+        // El backend responde 403 cuando la cuenta está sin confirmar, y
+        // envía un código nuevo solo si no queda ninguno vigente: el que
+        // la persona ya tiene en el correo sigue sirviendo.
         if (error.isForbidden && error.message.toLowerCase().includes('confirmar')) {
           setRequiereVerificacion(true);
         }

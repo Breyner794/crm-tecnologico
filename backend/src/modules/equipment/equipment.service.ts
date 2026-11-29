@@ -9,6 +9,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { PaginatedResult } from '../../common/dto/pagination.dto';
 import { AuditService } from '../audit/audit.service';
+import { EquipmentTagsService } from './equipment-tags.service';
 import {
   CreateEquipmentDto,
   QueryEquipmentDto,
@@ -28,6 +29,7 @@ export class EquipmentService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly tags: EquipmentTagsService,
   ) {}
 
   // ------------------------------------------------------------------
@@ -63,6 +65,10 @@ export class EquipmentService {
         );
       }
     }
+
+    // La etiqueta interna es la que el personal lee en el mostrador: dos
+    // equipos con la misma rompen el inventario físico del taller.
+    await this.tags.asegurarEtiquetaLibre(dto.internalTag);
 
     const equipo = await this.prisma.equipment.create({
       data: {
@@ -128,7 +134,7 @@ export class EquipmentService {
         ),
         include: {
           customer: { select: { id: true, code: true, fullName: true, phone: true } },
-          _count: { select: { serviceOrders: true } },
+          _count: { select: { serviceOrders: { where: { deletedAt: null } } } },
         },
       }),
       this.prisma.equipment.count({ where }),
@@ -194,7 +200,7 @@ export class EquipmentService {
         serialNumber: true,
         internalTag: true,
         accessories: true,
-        _count: { select: { serviceOrders: true } },
+        _count: { select: { serviceOrders: { where: { deletedAt: null } } } },
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -251,6 +257,10 @@ export class EquipmentService {
             `${duplicado.customer.fullName} (${duplicado.customer.code})`,
         );
       }
+    }
+
+    if (dto.internalTag && dto.internalTag !== anterior.internalTag) {
+      await this.tags.asegurarEtiquetaLibre(dto.internalTag, id);
     }
 
     const actualizado = await this.prisma.equipment.update({

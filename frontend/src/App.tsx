@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 
 import { useAuthStore } from '@/stores/auth-store';
@@ -7,35 +7,102 @@ import { AppLayout } from '@/layouts/app-layout';
 import { AuthLayout } from '@/layouts/auth-layout';
 import { FullPageLoader } from '@/components/shared/full-page-loader';
 
-// --- Acceso ---
 import { LoginPage } from '@/pages/auth/login-page';
-import { VerifyEmailPage } from '@/pages/auth/verify-email-page';
-import { ForgotPasswordPage } from '@/pages/auth/forgot-password-page';
-import { ResetPasswordPage } from '@/pages/auth/reset-password-page';
 
-// --- Aplicación ---
-import { DashboardPage } from '@/pages/dashboard-page';
-import { OrdersPage } from '@/pages/orders/orders-page';
-import { OrderDetailPage } from '@/pages/orders/order-detail-page';
-import { NewOrderPage } from '@/pages/orders/new-order-page';
-import { CustomersPage } from '@/pages/customers/customers-page';
-import { CustomerDetailPage } from '@/pages/customers/customer-detail-page';
-import { InventoryPage } from '@/pages/inventory/inventory-page';
-import { SalesPage } from '@/pages/sales/sales-page';
-import { NewSalePage } from '@/pages/sales/new-sale-page';
-import { WarrantiesPage } from '@/pages/warranties/warranties-page';
-import { ReportsPage } from '@/pages/reports/reports-page';
-import { UsersPage } from '@/pages/users/users-page';
-import { AuditPage } from '@/pages/audit/audit-page';
-import { ErrorLogsPage } from '@/pages/errors/error-logs-page';
-import { HelpPage } from '@/pages/help/help-page';
-import { SettingsPage } from '@/pages/settings/settings-page';
-import { ProfilePage } from '@/pages/profile-page';
-
-// --- Público ---
-import { BoardScreenPage } from '@/pages/public/board-screen-page';
-import { TrackingPage } from '@/pages/public/tracking-page';
-import { NotFoundPage } from '@/pages/not-found-page';
+/**
+ * Cada pantalla viaja en su propio archivo.
+ *
+ * El paquete único pasaba de 700 kB y el personal entra desde
+ * teléfonos con datos móviles: con esto, abrir la aplicación solo
+ * descarga el acceso y la pantalla que se está pidiendo. Los informes,
+ * que arrastran la librería de gráficas, ya no pesan para quien nunca
+ * los abre. Las páginas se declaran con `then` porque el repositorio
+ * exporta componentes con nombre, no por omisión.
+ */
+const VerifyEmailPage = lazy(() =>
+  import('@/pages/auth/verify-email-page').then((m) => ({ default: m.VerifyEmailPage })),
+);
+const ForgotPasswordPage = lazy(() =>
+  import('@/pages/auth/forgot-password-page').then((m) => ({
+    default: m.ForgotPasswordPage,
+  })),
+);
+const ResetPasswordPage = lazy(() =>
+  import('@/pages/auth/reset-password-page').then((m) => ({
+    default: m.ResetPasswordPage,
+  })),
+);
+const DashboardPage = lazy(() =>
+  import('@/pages/dashboard-page').then((m) => ({ default: m.DashboardPage })),
+);
+const OrdersPage = lazy(() =>
+  import('@/pages/orders/orders-page').then((m) => ({ default: m.OrdersPage })),
+);
+const OrderDetailPage = lazy(() =>
+  import('@/pages/orders/order-detail-page').then((m) => ({
+    default: m.OrderDetailPage,
+  })),
+);
+const NewOrderPage = lazy(() =>
+  import('@/pages/orders/new-order-page').then((m) => ({ default: m.NewOrderPage })),
+);
+const CustomersPage = lazy(() =>
+  import('@/pages/customers/customers-page').then((m) => ({ default: m.CustomersPage })),
+);
+const CustomerDetailPage = lazy(() =>
+  import('@/pages/customers/customer-detail-page').then((m) => ({
+    default: m.CustomerDetailPage,
+  })),
+);
+const InventoryPage = lazy(() =>
+  import('@/pages/inventory/inventory-page').then((m) => ({ default: m.InventoryPage })),
+);
+const SalesPage = lazy(() =>
+  import('@/pages/sales/sales-page').then((m) => ({ default: m.SalesPage })),
+);
+const NewSalePage = lazy(() =>
+  import('@/pages/sales/new-sale-page').then((m) => ({ default: m.NewSalePage })),
+);
+const WarrantiesPage = lazy(() =>
+  import('@/pages/warranties/warranties-page').then((m) => ({
+    default: m.WarrantiesPage,
+  })),
+);
+const ReportsPage = lazy(() =>
+  import('@/pages/reports/reports-page').then((m) => ({ default: m.ReportsPage })),
+);
+const UsersPage = lazy(() =>
+  import('@/pages/users/users-page').then((m) => ({ default: m.UsersPage })),
+);
+const AuditPage = lazy(() =>
+  import('@/pages/audit/audit-page').then((m) => ({ default: m.AuditPage })),
+);
+const ErrorLogsPage = lazy(() =>
+  import('@/pages/errors/error-logs-page').then((m) => ({ default: m.ErrorLogsPage })),
+);
+const HelpPage = lazy(() =>
+  import('@/pages/help/help-page').then((m) => ({ default: m.HelpPage })),
+);
+const SettingsPage = lazy(() =>
+  import('@/pages/settings/settings-page').then((m) => ({ default: m.SettingsPage })),
+);
+const TemplatesPage = lazy(() =>
+  import('@/pages/settings/templates-page').then((m) => ({ default: m.TemplatesPage })),
+);
+const ProfilePage = lazy(() =>
+  import('@/pages/profile-page').then((m) => ({ default: m.ProfilePage })),
+);
+const BoardScreenPage = lazy(() =>
+  import('@/pages/public/board-screen-page').then((m) => ({
+    default: m.BoardScreenPage,
+  })),
+);
+const TrackingPage = lazy(() =>
+  import('@/pages/public/tracking-page').then((m) => ({ default: m.TrackingPage })),
+);
+const NotFoundPage = lazy(() =>
+  import('@/pages/not-found-page').then((m) => ({ default: m.NotFoundPage })),
+);
 
 export function App() {
   const initializing = useAuthStore((estado) => estado.initializing);
@@ -52,70 +119,73 @@ export function App() {
   }
 
   return (
-    <Routes>
-      {/* ---------------- Rutas públicas ---------------- */}
+    <Suspense fallback={<FullPageLoader message="Cargando la pantalla…" />}>
+      <Routes>
+        {/* ---------------- Rutas públicas ---------------- */}
 
-      {/* Pantalla para proyectar en el local. Sin datos personales. */}
-      <Route path="/tablero-publico" element={<BoardScreenPage />} />
+        {/* Pantalla para proyectar en el local. Sin datos personales. */}
+        <Route path="/tablero-publico" element={<BoardScreenPage />} />
 
-      {/* Seguimiento del cliente: con enlace firmado o por consulta. */}
-      <Route path="/seguimiento" element={<TrackingPage />} />
-      <Route path="/seguimiento/:token" element={<TrackingPage />} />
+        {/* Seguimiento del cliente: con enlace firmado o por consulta. */}
+        <Route path="/seguimiento" element={<TrackingPage />} />
+        <Route path="/seguimiento/:token" element={<TrackingPage />} />
 
-      {/* ---------------- Acceso ---------------- */}
+        {/* ---------------- Acceso ---------------- */}
 
-      <Route element={<AuthLayout />}>
-        <Route path="/entrar" element={<LoginPage />} />
-        <Route path="/verificar-correo" element={<VerifyEmailPage />} />
-        <Route path="/recuperar" element={<ForgotPasswordPage />} />
-        <Route path="/recuperar/nueva-clave" element={<ResetPasswordPage />} />
-      </Route>
+        <Route element={<AuthLayout />}>
+          <Route path="/entrar" element={<LoginPage />} />
+          <Route path="/verificar-correo" element={<VerifyEmailPage />} />
+          <Route path="/recuperar" element={<ForgotPasswordPage />} />
+          <Route path="/recuperar/nueva-clave" element={<ResetPasswordPage />} />
+        </Route>
 
-      {/* ---------------- Aplicación ---------------- */}
+        {/* ---------------- Aplicación ---------------- */}
 
-      <Route
-        element={
-          <RequireAuth>
-            <AppLayout />
-          </RequireAuth>
-        }
-      >
-        {/*
+        <Route
+          element={
+            <RequireAuth>
+              <AppLayout />
+            </RequireAuth>
+          }
+        >
+          {/*
           El punto de entrada depende del rol: el técnico va directo a
           las órdenes, que es su pantalla de trabajo.
         */}
-        <Route index element={<HomeRedirect />} />
+          <Route index element={<HomeRedirect />} />
 
-        {/* --- Órdenes: accesible a los dos roles --- */}
-        <Route path="/ordenes" element={<OrdersPage />} />
-        <Route path="/ordenes/:id" element={<OrderDetailPage />} />
+          {/* --- Órdenes: accesible a los dos roles --- */}
+          <Route path="/ordenes" element={<OrdersPage />} />
+          <Route path="/ordenes/:id" element={<OrderDetailPage />} />
 
-        {/* --- Documentación: accesible a los dos roles --- */}
-        <Route path="/documentacion" element={<HelpPage />} />
+          {/* --- Documentación: accesible a los dos roles --- */}
+          <Route path="/documentacion" element={<HelpPage />} />
 
-        <Route path="/perfil" element={<ProfilePage />} />
+          <Route path="/perfil" element={<ProfilePage />} />
 
-        {/* --- Secciones exclusivas del administrador --- */}
-        <Route element={<RequireRole role="ADMIN" />}>
-          <Route path="/panel" element={<DashboardPage />} />
-          <Route path="/ordenes-nueva" element={<NewOrderPage />} />
-          <Route path="/clientes" element={<CustomersPage />} />
-          <Route path="/clientes/:id" element={<CustomerDetailPage />} />
-          <Route path="/inventario" element={<InventoryPage />} />
-          <Route path="/ventas" element={<SalesPage />} />
-          <Route path="/ventas/nueva" element={<NewSalePage />} />
-          <Route path="/garantias" element={<WarrantiesPage />} />
-          <Route path="/reportes" element={<ReportsPage />} />
-          <Route path="/usuarios" element={<UsersPage />} />
-          <Route path="/auditoria" element={<AuditPage />} />
-          <Route path="/errores" element={<ErrorLogsPage />} />
-          <Route path="/configuracion" element={<SettingsPage />} />
-          <Route path="/tablero" element={<BoardScreenPage embedded />} />
+          {/* --- Secciones exclusivas del administrador --- */}
+          <Route element={<RequireRole role="ADMIN" />}>
+            <Route path="/panel" element={<DashboardPage />} />
+            <Route path="/ordenes-nueva" element={<NewOrderPage />} />
+            <Route path="/clientes" element={<CustomersPage />} />
+            <Route path="/clientes/:id" element={<CustomerDetailPage />} />
+            <Route path="/inventario" element={<InventoryPage />} />
+            <Route path="/ventas" element={<SalesPage />} />
+            <Route path="/ventas/nueva" element={<NewSalePage />} />
+            <Route path="/garantias" element={<WarrantiesPage />} />
+            <Route path="/reportes" element={<ReportsPage />} />
+            <Route path="/usuarios" element={<UsersPage />} />
+            <Route path="/auditoria" element={<AuditPage />} />
+            <Route path="/errores" element={<ErrorLogsPage />} />
+            <Route path="/configuracion" element={<SettingsPage />} />
+            <Route path="/configuracion/plantillas" element={<TemplatesPage />} />
+            <Route path="/tablero" element={<BoardScreenPage embedded />} />
+          </Route>
         </Route>
-      </Route>
 
-      <Route path="*" element={<NotFoundPage />} />
-    </Routes>
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </Suspense>
   );
 }
 

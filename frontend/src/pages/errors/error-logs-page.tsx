@@ -211,8 +211,8 @@ export function ErrorLogsPage() {
             </TabsList>
           </Tabs>
 
-          <div className="flex flex-1 items-center gap-2 lg:justify-end">
-            <div className="relative flex-1 lg:max-w-xs">
+          <div className="flex flex-1 flex-wrap items-center gap-2 lg:flex-nowrap lg:justify-end">
+            <div className="relative min-w-[11rem] flex-1 lg:max-w-xs">
               <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={busqueda}

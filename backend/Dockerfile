@@ -46,10 +46,15 @@ RUN npm run build
 # usuario administrador desde el propio contenedor en el primer arranque.
 # `|| true` porque un aviso de tipos no debe tumbar el despliegue: lo que
 # importa es que el archivo se haya emitido, y eso se comprueba después.
+#
+# El resultado queda en `dist-seed/prisma/seed.js`, no en la raíz: la
+# semilla importa las plantillas por omisión desde `src/`, así que el
+# directorio raíz que deduce TypeScript es el del proyecto y la
+# estructura de carpetas se conserva en la salida.
 RUN npx tsc prisma/seed.ts \
-      --outDir dist-seed --module commonjs --moduleResolution node \
+      --outDir dist-seed --rootDir . --module commonjs --moduleResolution node \
       --target es2021 --esModuleInterop --skipLibCheck || true \
- && test -f dist-seed/seed.js
+ && test -f dist-seed/prisma/seed.js
 
 # ---------------------------------------------------------------------
 #  3) Dependencias de producción

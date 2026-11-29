@@ -8,6 +8,7 @@ import {
   Package,
   ScrollText,
   Settings,
+  FileText,
   ShieldCheck,
   ShoppingCart,
   Users,
@@ -90,6 +91,13 @@ export const NAVEGACION: NavSection[] = [
       { label: 'Auditoría', to: '/auditoria', icon: ScrollText, roles: ['ADMIN'] },
       { label: 'Errores', to: '/errores', icon: AlertTriangle, roles: ['ADMIN'] },
       { label: 'Configuración', to: '/configuracion', icon: Settings, roles: ['ADMIN'] },
+      {
+        label: 'Plantillas',
+        to: '/configuracion/plantillas',
+        icon: FileText,
+        roles: ['ADMIN'],
+        hint: 'Textos de los correos al cliente y de los documentos',
+      },
     ],
   },
 ];
