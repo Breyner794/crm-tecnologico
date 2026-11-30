@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Laptop, Search, UserPlus, Users } from 'lucide-react';
+import { Laptop, Pencil, Search, UserPlus, Users } from 'lucide-react';
 
 import { customersApi } from '@/api';
 import { queryKeys } from '@/lib/query-client';
@@ -12,6 +12,7 @@ import { EmptyState } from '@/components/shared/empty-state';
 import { SectionLoader } from '@/components/shared/full-page-loader';
 import { Pagination } from '@/components/shared/pagination';
 import { ETIQUETAS_TIPO_CLIENTE } from '@/components/shared/status-badge';
+import { EditCustomerDialog } from '@/components/customers/edit-customer-dialog';
 import { NewCustomerDialog } from '@/components/customers/new-customer-dialog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -155,6 +156,9 @@ export function CustomersPage() {
                   <TableHead className="text-center">Órdenes</TableHead>
                   <TableHead className="text-center">Compras</TableHead>
                   <TableHead>Registrado</TableHead>
+                  <TableHead className="w-10 text-right">
+                    <span className="sr-only">Acciones</span>
+                  </TableHead>
                 </TableRow>
               </TableHeader>
 
@@ -222,6 +226,26 @@ export function CustomersPage() {
 
                     <TableCell className="text-sm text-muted-foreground">
                       {formatDate(cliente.createdAt)}
+                    </TableCell>
+
+                    {/* El clic en la fila abre la ficha: aquí se detiene
+                        para que el botón solo abra el formulario. */}
+                    <TableCell
+                      className="text-right"
+                      onClick={(evento) => evento.stopPropagation()}
+                    >
+                      <EditCustomerDialog
+                        customer={cliente}
+                        trigger={
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`Editar ${cliente.fullName}`}
+                          >
+                            <Pencil />
+                          </Button>
+                        }
+                      />
                     </TableCell>
                   </TableRow>
                 ))}

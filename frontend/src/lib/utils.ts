@@ -12,6 +12,13 @@ const LOCALE = 'es-CO';
 export const MONEDA = import.meta.env.VITE_CURRENCY ?? 'COP';
 
 /**
+ * País del taller. Se usa para rellenar por defecto la dirección del
+ * cliente: casi todos son locales, y escribirlo una y otra vez solo
+ * conseguiría que se dejara vacío.
+ */
+export const PAIS_POR_DEFECTO = import.meta.env.VITE_COUNTRY ?? 'Colombia';
+
+/**
  * Monedas que en la práctica no usan decimales. El peso colombiano los
  * tiene sobre el papel, pero nadie factura centavos: mostrarlos llena
  * las tablas de ",00" sin aportar nada.

@@ -41,6 +41,7 @@ import {
   SaleStatusBadge,
   WarrantyStatusBadge,
 } from '@/components/shared/status-badge';
+import { EditCustomerDialog } from '@/components/customers/edit-customer-dialog';
 import { EquipmentDialog } from '@/components/customers/equipment-dialog';
 import { EquipmentDetailDialog } from '@/components/customers/equipment-detail-dialog';
 import { EquipmentSpecs } from '@/components/customers/equipment-specs';
@@ -244,6 +245,16 @@ export function CustomerDetailPage() {
               })}
               label="Enviar seguimiento por WhatsApp"
               titulo="Seguimiento por WhatsApp"
+            />
+
+            <EditCustomerDialog
+              customer={cliente}
+              trigger={
+                <Button variant="outline" size="sm">
+                  <Pencil />
+                  Editar cliente
+                </Button>
+              }
             />
 
             <EquipmentDialog
@@ -827,8 +838,18 @@ export function CustomerDetailPage() {
         {/* ---------- Datos del cliente ---------- */}
         <TabsContent value="datos">
           <Card>
-            <CardHeader className="pb-3">
+            <CardHeader className="flex-row items-center justify-between gap-3 pb-3">
               <CardTitle>Datos registrados</CardTitle>
+
+              <EditCustomerDialog
+                customer={cliente}
+                trigger={
+                  <Button variant="outline" size="sm">
+                    <Pencil />
+                    Corregir datos
+                  </Button>
+                }
+              />
             </CardHeader>
 
             <CardContent className="space-y-4">
@@ -845,6 +866,8 @@ export function CustomerDetailPage() {
                 <Dato label="Correo">{cliente.email ?? '—'}</Dato>
                 <Dato label="Dirección">{cliente.address ?? '—'}</Dato>
                 <Dato label="Ciudad">{cliente.city ?? '—'}</Dato>
+                <Dato label="Departamento">{cliente.state ?? '—'}</Dato>
+                <Dato label="País">{cliente.country ?? '—'}</Dato>
                 <Dato label="Nivel de precio por defecto">
                   {ETIQUETAS_NIVEL_PRECIO[cliente.defaultPriceTier]}
                 </Dato>

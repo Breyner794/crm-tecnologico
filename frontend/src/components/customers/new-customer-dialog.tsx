@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 
 import { customersApi } from '@/api';
 import { queryKeys } from '@/lib/query-client';
-import { cn } from '@/lib/utils';
+import { cn, PAIS_POR_DEFECTO } from '@/lib/utils';
 import { esNumeroWhatsAppProbable } from '@/lib/whatsapp';
 import { Button } from '@/components/ui/button';
 import {
@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input, Textarea } from '@/components/ui/input';
 import { Label } from '@/components/ui/primitives';
+import { ETIQUETAS_NIVEL_PRECIO } from '@/components/shared/status-badge';
 import {
   Select,
   SelectContent,
@@ -52,12 +53,28 @@ export function NewCustomerDialog({
   const [nombre, setNombre] = useState(defaultName);
   const [tipo, setTipo] = useState<CustomerType>('INDIVIDUAL');
   const [telefono, setTelefono] = useState('');
+  const [telefonoAlterno, setTelefonoAlterno] = useState('');
   const [documento, setDocumento] = useState('');
   const [correo, setCorreo] = useState('');
   const [razonSocial, setRazonSocial] = useState('');
   const [direccion, setDireccion] = useState('');
   const [ciudad, setCiudad] = useState('');
+  const [departamento, setDepartamento] = useState('');
+  const [pais, setPais] = useState(PAIS_POR_DEFECTO);
   const [notas, setNotas] = useState('');
+
+  // El nivel de precio se sugiere a partir del tipo, pero hay clientes
+  // que entran como persona y se les factura como distribuidor: en
+  // cuanto se elige a mano, el tipo deja de pisarlo.
+  const [nivelPrecio, setNivelPrecio] = useState<PriceTier>('END_USER');
+  const [nivelElegidoAMano, setNivelElegidoAMano] = useState(false);
+
+  const cambiarTipo = (valor: CustomerType) => {
+    setTipo(valor);
+    if (!nivelElegidoAMano) {
+      setNivelPrecio(valor === 'DISTRIBUTOR' ? 'DISTRIBUTOR' : 'END_USER');
+    }
+  };
 
   const crear = useMutation({
     mutationFn: () =>
@@ -68,13 +85,13 @@ export function NewCustomerDialog({
         documentId: documento.trim() || undefined,
         email: correo.trim() || undefined,
         companyName: razonSocial.trim() || undefined,
+        altPhone: telefonoAlterno.trim() || undefined,
         address: direccion.trim() || undefined,
         city: ciudad.trim() || undefined,
+        state: departamento.trim() || undefined,
+        country: pais.trim() || undefined,
         notes: notas.trim() || undefined,
-        // Un distribuidor factura por defecto con su propia lista.
-        defaultPriceTier: (tipo === 'DISTRIBUTOR'
-          ? 'DISTRIBUTOR'
-          : 'END_USER') as PriceTier,
+        defaultPriceTier: nivelPrecio,
       }),
     onSuccess: (cliente) => {
       toast.success(`Cliente ${cliente.fullName} registrado`, {
@@ -92,12 +109,17 @@ export function NewCustomerDialog({
     setNombre('');
     setTipo('INDIVIDUAL');
     setTelefono('');
+    setTelefonoAlterno('');
     setDocumento('');
     setCorreo('');
     setRazonSocial('');
     setDireccion('');
     setCiudad('');
+    setDepartamento('');
+    setPais(PAIS_POR_DEFECTO);
     setNotas('');
+    setNivelPrecio('END_USER');
+    setNivelElegidoAMano(false);
   };
 
   const esEmpresa = tipo === 'BUSINESS' || tipo === 'DISTRIBUTOR';
@@ -127,7 +149,10 @@ export function NewCustomerDialog({
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="tipo-cliente">Tipo de cliente</Label>
-              <Select value={tipo} onValueChange={(valor) => setTipo(valor as CustomerType)}>
+              <Select
+                value={tipo}
+                onValueChange={(valor) => cambiarTipo(valor as CustomerType)}
+              >
                 <SelectTrigger id="tipo-cliente">
                   <SelectValue />
                 </SelectTrigger>
@@ -137,11 +162,6 @@ export function NewCustomerDialog({
                   <SelectItem value="DISTRIBUTOR">Distribuidor</SelectItem>
                 </SelectContent>
               </Select>
-              {tipo === 'DISTRIBUTOR' && (
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  Se le facturará con la lista de precios de distribuidor.
-                </p>
-              )}
             </div>
 
             <div className="space-y-1.5">
@@ -155,6 +175,33 @@ export function NewCustomerDialog({
                 autoFocus
               />
             </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="nivel-precio">Nivel de precio por defecto</Label>
+            <Select
+              value={nivelPrecio}
+              onValueChange={(valor) => {
+                setNivelPrecio(valor as PriceTier);
+                setNivelElegidoAMano(true);
+              }}
+            >
+              <SelectTrigger id="nivel-precio">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(ETIQUETAS_NIVEL_PRECIO).map(([valor, etiqueta]) => (
+                  <SelectItem key={valor} value={valor}>
+                    {etiqueta}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Es la lista con la que se le facturará. Se sugiere según el tipo, pero
+              puedes cambiarla: hay clientes que llegan como persona y compran a precio
+              de distribuidor.
+            </p>
           </div>
 
           {esEmpresa && (
@@ -215,6 +262,16 @@ export function NewCustomerDialog({
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
+              <Label htmlFor="telefono-alterno">Teléfono alterno</Label>
+              <Input
+                id="telefono-alterno"
+                value={telefonoAlterno}
+                onChange={(evento) => setTelefonoAlterno(evento.target.value)}
+                placeholder="fijo, otro celular o un contacto de respaldo"
+              />
+            </div>
+
+            <div className="space-y-1.5">
               <Label htmlFor="correo">Correo electrónico</Label>
               <Input
                 id="correo"
@@ -222,15 +279,6 @@ export function NewCustomerDialog({
                 value={correo}
                 onChange={(evento) => setCorreo(evento.target.value)}
                 placeholder="para enviarle el enlace de seguimiento"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="ciudad">Ciudad</Label>
-              <Input
-                id="ciudad"
-                value={ciudad}
-                onChange={(evento) => setCiudad(evento.target.value)}
               />
             </div>
           </div>
@@ -242,6 +290,35 @@ export function NewCustomerDialog({
               value={direccion}
               onChange={(evento) => setDireccion(evento.target.value)}
             />
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="ciudad">Ciudad</Label>
+              <Input
+                id="ciudad"
+                value={ciudad}
+                onChange={(evento) => setCiudad(evento.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="departamento">Departamento</Label>
+              <Input
+                id="departamento"
+                value={departamento}
+                onChange={(evento) => setDepartamento(evento.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="pais">País</Label>
+              <Input
+                id="pais"
+                value={pais}
+                onChange={(evento) => setPais(evento.target.value)}
+              />
+            </div>
           </div>
 
           <div className="space-y-1.5">
