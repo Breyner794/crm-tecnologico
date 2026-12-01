@@ -28,6 +28,7 @@ import {
   OrderStatusBadge,
   PriorityBadge,
 } from '@/components/shared/status-badge';
+import { OrderRowActions } from '@/components/orders/order-row-actions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
@@ -300,7 +301,7 @@ export function OrdersPage() {
                   <TableHead>Responsable</TableHead>
                   <TableHead>Recibido</TableHead>
                   {esAdmin && <TableHead className="text-right">Total</TableHead>}
-                  <TableHead className="w-10" />
+                  <TableHead className="w-20 text-right">Acciones</TableHead>
                 </TableRow>
               </TableHeader>
 
@@ -400,6 +401,7 @@ export function OrdersPage() {
                       )}
 
                       <TableCell>
+                        <div className="flex items-center justify-end gap-1">
                         {/* Tomar la orden: visible solo si no tiene dueño. */}
                         {!orden.assignedTo && (
                           <Tooltip>
@@ -422,6 +424,17 @@ export function OrdersPage() {
                             </TooltipContent>
                           </Tooltip>
                         )}
+
+                          <OrderRowActions
+                            order={orden}
+                            isAdmin={esAdmin}
+                            onDone={() =>
+                              void queryClient.invalidateQueries({
+                                queryKey: queryKeys.orders.all,
+                              })
+                            }
+                          />
+                        </div>
                       </TableCell>
                     </TableRow>
                   );

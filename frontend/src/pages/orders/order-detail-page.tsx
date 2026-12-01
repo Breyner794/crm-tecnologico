@@ -57,6 +57,7 @@ import { StatusChangeDialog } from '@/components/orders/status-change-dialog';
 import { DeliverOrderDialog } from '@/components/orders/deliver-order-dialog';
 import { CancelOrderDialog } from '@/components/orders/cancel-order-dialog';
 import { LinkEquipmentDialog } from '@/components/orders/link-equipment-dialog';
+import { EditOrderDialog } from '@/components/orders/edit-order-dialog';
 import { EquipmentSpecs } from '@/components/customers/equipment-specs';
 import { OrderPartsSection } from '@/components/orders/order-parts-section';
 import { OrderEvidenceSection } from '@/components/orders/order-evidence-section';
@@ -270,6 +271,8 @@ export function OrderDetailPage() {
 
             {!cerrada && (
               <>
+                {esAdmin && <EditOrderDialog order={orden} onDone={invalidar} />}
+
                 <StatusChangeDialog order={orden} onDone={invalidar} />
 
                 {esAdmin && orden.status === 'COMPLETED' && (
@@ -768,8 +771,17 @@ export function OrderDetailPage() {
 
           {/* Importes */}
           <Card>
-            <CardHeader className="pb-3">
+            <CardHeader className="flex-row items-center justify-between space-y-0 pb-3">
               <CardTitle className="text-sm">Importes</CardTitle>
+
+              {esAdmin && !cerrada && (
+                <EditOrderDialog
+                  order={orden}
+                  onDone={invalidar}
+                  variant="icon"
+                  defaultTab="importes"
+                />
+              )}
             </CardHeader>
 
             <CardContent className="space-y-2 text-sm">

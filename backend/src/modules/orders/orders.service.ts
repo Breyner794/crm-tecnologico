@@ -421,7 +421,13 @@ export class OrdersService {
         intakeCondition: dto.intakeCondition,
         customerNotes: dto.customerNotes,
         intakeAccessories: dto.intakeAccessories as Prisma.InputJsonValue | undefined,
-        promisedAt: dto.promisedAt ? new Date(dto.promisedAt) : undefined,
+        // null borra la fecha; undefined la deja como estaba.
+        promisedAt:
+          dto.promisedAt === undefined
+            ? undefined
+            : dto.promisedAt
+              ? new Date(dto.promisedAt)
+              : null,
         diagnosis: dto.diagnosis,
         solution: dto.solution,
         recommendations: dto.recommendations,
@@ -432,6 +438,14 @@ export class OrdersService {
         discount: dto.discount !== undefined ? new Prisma.Decimal(dto.discount) : undefined,
         isPaid: dto.isPaid,
         paymentMethod: dto.paymentMethod,
+        // Cadena vacía = el cliente retira la clave; se borra en vez de cifrar "".
+        accessCredentials:
+          dto.accessCredentials === undefined
+            ? undefined
+            : dto.accessCredentials
+              ? this.crypto.encrypt(dto.accessCredentials)
+              : null,
+        hasBackup: dto.hasBackup,
         metadata: dto.metadata as Prisma.InputJsonValue | undefined,
       },
     });

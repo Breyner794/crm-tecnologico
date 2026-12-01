@@ -24,6 +24,9 @@ import type { OrderStatus, ServiceOrder } from '@/types';
 interface StatusChangeDialogProps {
   order: ServiceOrder;
   onDone: () => void;
+  /** Control externo: lo usa el menu de acciones de cada fila del listado. */
+  open?: boolean;
+  onOpenChange?: (abierto: boolean) => void;
 }
 
 /**
@@ -34,8 +37,21 @@ interface StatusChangeDialogProps {
  * va a exigir al completar: responsable asignado, y diagnóstico y
  * solución escritos. Así el bloqueo no llega como sorpresa.
  */
-export function StatusChangeDialog({ order, onDone }: StatusChangeDialogProps) {
-  const [abierto, setAbierto] = useState(false);
+export function StatusChangeDialog({
+  order,
+  onDone,
+  open,
+  onOpenChange,
+}: StatusChangeDialogProps) {
+  const [abiertoInterno, setAbiertoInterno] = useState(false);
+  const controlado = open !== undefined;
+  const abierto = controlado ? open : abiertoInterno;
+
+  const cambiarApertura = (valor: boolean) => {
+    if (!controlado) setAbiertoInterno(valor);
+    onOpenChange?.(valor);
+  };
+
   const [destino, setDestino] = useState<OrderStatus | null>(null);
   const [nota, setNota] = useState('');
 
@@ -49,7 +65,7 @@ export function StatusChangeDialog({ order, onDone }: StatusChangeDialogProps) {
     mutationFn: () => ordersApi.changeStatus(order.id, destino!, nota || undefined),
     onSuccess: (resultado) => {
       toast.success(`La orden pasó a «${resultado.statusLabel}»`);
-      setAbierto(false);
+      cambiarApertura(false);
       setDestino(null);
       setNota('');
       onDone();
@@ -82,13 +98,15 @@ export function StatusChangeDialog({ order, onDone }: StatusChangeDialogProps) {
   const puedeEnviar = Boolean(destino) && bloqueos.length === 0;
 
   return (
-    <Dialog open={abierto} onOpenChange={setAbierto}>
-      <DialogTrigger asChild>
-        <Button size="sm" disabled={disponibles.length === 0}>
-          <RefreshCw />
-          Cambiar estado
-        </Button>
-      </DialogTrigger>
+    <Dialog open={abierto} onOpenChange={cambiarApertura}>
+      {!controlado && (
+        <DialogTrigger asChild>
+          <Button size="sm" disabled={disponibles.length === 0}>
+            <RefreshCw />
+            Cambiar estado
+          </Button>
+        </DialogTrigger>
+      )}
 
       <DialogContent>
         <DialogHeader>
@@ -175,7 +193,7 @@ export function StatusChangeDialog({ order, onDone }: StatusChangeDialogProps) {
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => setAbierto(false)}>
+          <Button variant="outline" onClick={() => cambiarApertura(false)}>
             Cancelar
           </Button>
           <Button

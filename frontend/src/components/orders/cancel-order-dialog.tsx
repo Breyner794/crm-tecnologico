@@ -21,6 +21,9 @@ import type { ServiceOrder } from '@/types';
 interface CancelOrderDialogProps {
   order: ServiceOrder;
   onDone: () => void;
+  /** Control externo: lo usa el menu de acciones de cada fila del listado. */
+  open?: boolean;
+  onOpenChange?: (abierto: boolean) => void;
 }
 
 /**
@@ -30,8 +33,21 @@ interface CancelOrderDialogProps {
  * hueco en el historial del equipo, y es justo lo que hay que evitar.
  * Al cancelar, los componentes vuelven al inventario.
  */
-export function CancelOrderDialog({ order, onDone }: CancelOrderDialogProps) {
-  const [abierto, setAbierto] = useState(false);
+export function CancelOrderDialog({
+  order,
+  onDone,
+  open,
+  onOpenChange,
+}: CancelOrderDialogProps) {
+  const [abiertoInterno, setAbiertoInterno] = useState(false);
+  const controlado = open !== undefined;
+  const abierto = controlado ? open : abiertoInterno;
+
+  const cambiarApertura = (valor: boolean) => {
+    if (!controlado) setAbiertoInterno(valor);
+    onOpenChange?.(valor);
+  };
+
   const [motivo, setMotivo] = useState('');
 
   const cancelar = useMutation({
@@ -43,7 +59,7 @@ export function CancelOrderDialog({ order, onDone }: CancelOrderDialogProps) {
             ? `${order.parts.length} componente(s) volvieron al inventario.`
             : undefined,
       });
-      setAbierto(false);
+      cambiarApertura(false);
       setMotivo('');
       onDone();
     },
@@ -52,13 +68,15 @@ export function CancelOrderDialog({ order, onDone }: CancelOrderDialogProps) {
   const motivoValido = motivo.trim().length >= 10;
 
   return (
-    <Dialog open={abierto} onOpenChange={setAbierto}>
-      <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="text-destructive">
-          <Ban />
-          Cancelar
-        </Button>
-      </DialogTrigger>
+    <Dialog open={abierto} onOpenChange={cambiarApertura}>
+      {!controlado && (
+        <DialogTrigger asChild>
+          <Button variant="outline" size="sm" className="text-destructive">
+            <Ban />
+            Cancelar
+          </Button>
+        </DialogTrigger>
+      )}
 
       <DialogContent>
         <DialogHeader>
@@ -91,7 +109,7 @@ export function CancelOrderDialog({ order, onDone }: CancelOrderDialogProps) {
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => setAbierto(false)}>
+          <Button variant="outline" onClick={() => cambiarApertura(false)}>
             Volver
           </Button>
           <Button

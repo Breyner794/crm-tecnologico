@@ -246,10 +246,10 @@ export class UpdateOrderAdminDto extends UpdateOrderTechnicalDto {
   @Type(() => IntakeAccessoryDto)
   intakeAccessories?: IntakeAccessoryDto[];
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ description: 'null borra la fecha comprometida' })
   @IsOptional()
   @IsDateString()
-  promisedAt?: string;
+  promisedAt?: string | null;
 
   @ApiPropertyOptional({ description: 'Mano de obra' })
   @IsOptional()
@@ -274,6 +274,20 @@ export class UpdateOrderAdminDto extends UpdateOrderTechnicalDto {
   @IsOptional()
   @IsEnum(PaymentMethod)
   paymentMethod?: PaymentMethod;
+
+  @ApiPropertyOptional({
+    description:
+      'Clave o PIN de desbloqueo. Se guarda cifrada. Una cadena vacía la borra.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  accessCredentials?: string;
+
+  @ApiPropertyOptional({ description: 'El cliente confirma que tiene respaldo de sus datos' })
+  @IsOptional()
+  @IsBoolean()
+  hasBackup?: boolean;
 
   @ApiPropertyOptional()
   @IsOptional()
