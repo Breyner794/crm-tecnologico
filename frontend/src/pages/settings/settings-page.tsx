@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Building2,
   ChevronRight,
+  DatabaseBackup,
   FileText,
   Info,
   RefreshCw,
@@ -292,6 +293,25 @@ export function SettingsPage() {
               Reindexar
             </Button>
           </div>
+
+          <Link
+            to="/configuracion/respaldo"
+            className="flex items-center gap-3 rounded-md border p-3 transition-colors hover:bg-accent/50"
+          >
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+              <DatabaseBackup className="size-4 text-primary" />
+            </div>
+
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <p className="text-sm font-medium">Respaldo y limpieza de datos</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Descargar una copia de todo, vaciar los datos de prueba sin borrar las
+                cuentas de usuario, o restaurar un respaldo anterior.
+              </p>
+            </div>
+
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+          </Link>
         </CardContent>
       </Card>
     </div>

@@ -37,6 +37,7 @@ import { FilesModule } from './modules/files/files.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { TemplatesModule } from './modules/templates/templates.module';
 import { HealthModule } from './modules/health/health.module';
+import { MaintenanceModule } from './modules/maintenance/maintenance.module';
 
 @Module({
   imports: [
@@ -148,6 +149,7 @@ import { HealthModule } from './modules/health/health.module';
     ReportsModule,
     HelpModule,
     PublicModule,
+    MaintenanceModule,
 
     HealthModule,
   ],

@@ -920,6 +920,14 @@ export interface TrackingResult {
 //  Configuración
 // ---------------------------------------------------------------------
 
+/** Logotipos reemplazables desde la configuración. */
+export type LogoSlot = 'sidebar' | 'favicon';
+
+export interface LogoResult {
+  key: string;
+  url: string;
+}
+
 export interface SettingsResponse {
   company: {
     name: string;
@@ -1005,4 +1013,50 @@ export interface GlobalSearchResult {
   orders: unknown[];
   inventory: unknown[];
   engine: 'meilisearch' | 'postgres' | 'none';
+}
+
+// ---------------------------------------------------------------------
+//  Mantenimiento de datos
+// ---------------------------------------------------------------------
+
+export type MaintenanceGroup =
+  | 'usuarios'
+  | 'operativo'
+  | 'registros'
+  | 'sesiones'
+  | 'configuracion';
+
+export interface MaintenanceTableSummary {
+  tabla: string;
+  etiqueta: string;
+  grupo: MaintenanceGroup;
+  filas: number;
+}
+
+export interface MaintenanceSummary {
+  tablas: MaintenanceTableSummary[];
+  /** Suma de los datos del día a día: lo que se borra siempre. */
+  totalOperativo: number;
+  usuarios: number;
+}
+
+export interface ClearDataResult {
+  tablasVaciadas: string[];
+  registrosBorrados: number;
+  usuariosConservados: number;
+}
+
+export interface RestoreResult {
+  tablasRestauradas: number;
+  registrosInsertados: number;
+  /** Fecha en que se generó el respaldo restaurado. */
+  generadoEn: string;
+  /** La cuenta de quien restauró no venía en el respaldo y se devolvió. */
+  cuentaReinsertada: boolean;
+}
+
+export interface ClearDataOptions {
+  incluirConfiguracion?: boolean;
+  conservarAuditoria?: boolean;
+  cerrarSesiones?: boolean;
 }

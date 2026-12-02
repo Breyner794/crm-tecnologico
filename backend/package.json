@@ -23,6 +23,7 @@
     "prisma:studio": "prisma studio",
     "prisma:reset": "prisma migrate reset",
     "db:seed": "ts-node --transpile-only prisma/seed.ts",
+    "db:reset-data": "ts-node --transpile-only src/scripts/reset-data.ts",
     "search:reindex": "ts-node --transpile-only src/scripts/reindex-search.ts",
     "setup": "npm install && npm run prisma:generate && npm run prisma:migrate && npm run db:seed"
   },

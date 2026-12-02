@@ -6,6 +6,7 @@ import { RequireAuth, RequireRole } from '@/routes/guards';
 import { AppLayout } from '@/layouts/app-layout';
 import { AuthLayout } from '@/layouts/auth-layout';
 import { FullPageLoader } from '@/components/shared/full-page-loader';
+import { useBranding, useFavicon } from '@/hooks/use-branding';
 
 import { LoginPage } from '@/pages/auth/login-page';
 
@@ -89,6 +90,9 @@ const SettingsPage = lazy(() =>
 const TemplatesPage = lazy(() =>
   import('@/pages/settings/templates-page').then((m) => ({ default: m.TemplatesPage })),
 );
+const BackupPage = lazy(() =>
+  import('@/pages/settings/backup-page').then((m) => ({ default: m.BackupPage })),
+);
 const ProfilePage = lazy(() =>
   import('@/pages/profile-page').then((m) => ({ default: m.ProfilePage })),
 );
@@ -107,6 +111,12 @@ const NotFoundPage = lazy(() =>
 export function App() {
   const initializing = useAuthStore((estado) => estado.initializing);
   const restore = useAuthStore((estado) => estado.restore);
+
+  // El icono de la pestaña se aplica aquí, por encima de las rutas:
+  // también tiene que valer en el tablero del local y en el
+  // seguimiento del cliente, que no pasan por el menú.
+  const { favicon } = useBranding();
+  useFavicon(favicon);
 
   // Al cargar la app se intenta canjear la cookie de refresco por un
   // token nuevo, para que recargar la página no obligue a entrar otra vez.
@@ -179,6 +189,7 @@ export function App() {
             <Route path="/errores" element={<ErrorLogsPage />} />
             <Route path="/configuracion" element={<SettingsPage />} />
             <Route path="/configuracion/plantillas" element={<TemplatesPage />} />
+            <Route path="/configuracion/respaldo" element={<BackupPage />} />
             <Route path="/tablero" element={<BoardScreenPage embedded />} />
           </Route>
         </Route>

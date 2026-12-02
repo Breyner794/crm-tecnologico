@@ -6,9 +6,20 @@
  * lugar que tocar.
  */
 
-import { del, download, get, openInNewTab, patch, post, put } from '@/lib/api-client';
+import {
+  api,
+  del,
+  download,
+  get,
+  openInNewTab,
+  patch,
+  post,
+  put,
+} from '@/lib/api-client';
 import type {
   AuditLog,
+  ClearDataOptions,
+  ClearDataResult,
   Customer,
   DocumentTemplate,
   Equipment,
@@ -24,6 +35,7 @@ import type {
   InventoryItem,
   InventorySummary,
   LoginResponse,
+  MaintenanceSummary,
   OrderCatalogs,
   OrderEvidence,
   OrderNote,
@@ -33,11 +45,14 @@ import type {
   PendingBoard,
   PeriodReport,
   Profile,
+  RestoreResult,
   RevenuePoint,
   Sale,
   ServiceOrder,
   ServiceOrderSummary,
   Session,
+  LogoResult,
+  LogoSlot,
   SettingsResponse,
   StaffPerformance,
   StockMovement,
@@ -455,6 +470,47 @@ export const helpApi = {
 };
 
 // ---------------------------------------------------------------------
+//  Mantenimiento: respaldo, limpieza y restauración
+// ---------------------------------------------------------------------
+
+/**
+ * Operaciones de administrador sobre los datos completos. Las tres
+ * quedan registradas en la auditoría del servidor.
+ */
+export const maintenanceApi = {
+  /** Cuántos registros hay en cada tabla, para decidir antes de borrar. */
+  summary: () => get<MaintenanceSummary>('/mantenimiento/resumen'),
+
+  /** Descarga el respaldo; el nombre real lo decide el servidor. */
+  downloadBackup: () => download('/mantenimiento/respaldo', 'crm-respaldo.json'),
+
+  clear: (options: ClearDataOptions) =>
+    post<ClearDataResult>('/mantenimiento/limpiar', {
+      confirmacion: 'LIMPIAR',
+      ...options,
+    }),
+
+  /** Sube el archivo de respaldo y reemplaza el contenido de la base. */
+  restore: async (file: File): Promise<RestoreResult> => {
+    const formulario = new FormData();
+    formulario.append('file', file);
+    formulario.append('confirmacion', 'RESTAURAR');
+
+    const { data } = await api.post<RestoreResult>(
+      '/mantenimiento/restaurar',
+      formulario,
+      {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        // Restaurar reinserta todas las tablas: puede tardar.
+        timeout: 300_000,
+      },
+    );
+
+    return data;
+  },
+};
+
+// ---------------------------------------------------------------------
 //  Configuración y búsqueda global
 // ---------------------------------------------------------------------
 
@@ -462,6 +518,23 @@ export const settingsApi = {
   get: () => get<SettingsResponse>('/configuracion'),
 
   set: (key: string, value: unknown) => put(`/configuracion/${key}`, { value }),
+
+  /** Sube el logotipo de la barra lateral o el icono de la pestaña. */
+  setLogo: async (slot: LogoSlot, file: File): Promise<LogoResult> => {
+    const formulario = new FormData();
+    formulario.append('file', file);
+
+    const { data } = await api.post<LogoResult>(
+      `/configuracion/marca/${slot}`,
+      formulario,
+      { headers: { 'Content-Type': 'multipart/form-data' } },
+    );
+
+    return data;
+  },
+
+  /** Vuelve al logotipo que trae la aplicación. */
+  clearLogo: (slot: LogoSlot) => del<LogoResult>(`/configuracion/marca/${slot}`),
 };
 
 /**

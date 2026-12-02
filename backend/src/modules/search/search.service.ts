@@ -222,6 +222,27 @@ export class SearchService implements OnModuleInit {
     await this.deleteDocument(INDICES.inventory, id);
   }
 
+  /**
+   * Vacía los tres índices. Se usa tras una limpieza de datos: si no,
+   * el buscador seguiría ofreciendo clientes y órdenes que ya no
+   * existen. Como el resto, no lanza.
+   */
+  async clearAll(): Promise<void> {
+    if (!this.isAvailable() || !this.client) return;
+
+    for (const indice of Object.values(INDICES)) {
+      try {
+        await this.client.index(indice).deleteAllDocuments();
+      } catch (error) {
+        this.logger.warn(
+          `No se pudo vaciar el índice "${indice}": ${
+            error instanceof Error ? error.message : error
+          }`,
+        );
+      }
+    }
+  }
+
   // ==================================================================
   //  Consulta
   // ==================================================================

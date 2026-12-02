@@ -390,6 +390,7 @@ npm run start:dev          # API con recarga automática
 npm run prisma:studio      # Explorar la base de datos
 npm run prisma:migrate     # Crear y aplicar una migración
 npm run db:seed            # Recargar datos iniciales
+npm run db:reset-data      # Vaciar los datos conservando los usuarios
 npm run search:reindex     # Reconstruir los índices de búsqueda
 npm run lint               # Revisar el código
 
@@ -397,6 +398,47 @@ npm run lint               # Revisar el código
 npm run dev                # Servidor de desarrollo
 npm run build              # Compilar para producción
 npm run typecheck          # Verificar tipos sin compilar
+```
+
+### Dejar la base limpia para empezar a trabajar
+
+Hay dos caminos: la pantalla del panel y el comando de consola.
+
+**Desde el panel** (lo habitual): *Configuración → Respaldo y limpieza*, solo
+para el administrador. Muestra cuántos registros hay en cada grupo de tablas y
+permite tres cosas:
+
+1. **Descargar un respaldo** — un `.json` con todo, cuentas incluidas. Es lo
+   único que permite volver atrás, así que conviene hacerlo antes de limpiar.
+2. **Limpiar los datos** — borra clientes, equipos, órdenes, inventario,
+   ventas, garantías y registros, y conserva las cuentas de usuario. Pide
+   escribir `LIMPIAR`.
+3. **Restaurar un respaldo** — reemplaza todo el contenido de la base por el
+   del archivo, en una sola transacción: si algo falla, nada cambia.
+
+Las tres operaciones quedan en la bitácora de auditoría. El respaldo no
+incluye los archivos subidos (fotos de evidencia y firmas), y trae datos de
+contacto de los clientes: trátalo como información confidencial.
+
+**Desde la consola**: `npm run db:reset-data` en `backend/` hace la misma
+limpieza que el botón del panel —**conserva las cuentas de usuario** (si se
+borraran, nadie podría entrar)— y vacía los índices de búsqueda. Pide
+confirmación escribiendo `LIMPIAR`. Es la vía cuando la API no está arriba.
+
+| Opción | Qué hace |
+| --- | --- |
+| `--dry-run` | Solo muestra qué se borraría |
+| `--si` | No pide confirmación |
+| `--todo` | Borra también la configuración (ajustes, plantillas, categorías, ayuda). Después hay que ejecutar `npm run db:seed` |
+| `--conservar-auditoria` | Mantiene `audit_logs` y `error_logs` |
+| `--cerrar-sesiones` | Borra los refresh tokens (obliga a volver a iniciar sesión) |
+| `--archivos` | Borra también los archivos subidos del disco |
+| `--forzar-produccion` | Obligatoria si `NODE_ENV=production` |
+
+```bash
+cd backend
+npm run db:reset-data -- --dry-run   # ver qué se borraría
+npm run db:reset-data                # limpiar
 ```
 
 ---
