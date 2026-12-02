@@ -17,7 +17,13 @@ const intish = (def: number, min?: number, max?: number) =>
     .string()
     .optional()
     .transform((v) => (v === undefined || v === '' ? def : Number(v)))
-    .pipe(z.number().int().min(min ?? Number.MIN_SAFE_INTEGER).max(max ?? Number.MAX_SAFE_INTEGER));
+    .pipe(
+      z
+        .number()
+        .int()
+        .min(min ?? Number.MIN_SAFE_INTEGER)
+        .max(max ?? Number.MAX_SAFE_INTEGER),
+    );
 
 /** Rechaza los valores de ejemplo del .env.example. */
 const secret = (minLength: number, name: string) =>
@@ -60,7 +66,10 @@ export const envSchema = z
 
     ENCRYPTION_KEY: z
       .string({ required_error: 'ENCRYPTION_KEY es obligatorio' })
-      .regex(/^[0-9a-fA-F]{64}$/, 'ENCRYPTION_KEY debe ser 64 caracteres hexadecimales (32 bytes). Genera uno con: openssl rand -hex 32'),
+      .regex(
+        /^[0-9a-fA-F]{64}$/,
+        'ENCRYPTION_KEY debe ser 64 caracteres hexadecimales (32 bytes). Genera uno con: openssl rand -hex 32',
+      ),
 
     // --- Políticas de acceso ---
     MAX_LOGIN_ATTEMPTS: intish(5, 1, 100),
@@ -87,7 +96,10 @@ export const envSchema = z
     STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
     STORAGE_LOCAL_PATH: z.string().default('./storage'),
     MAX_UPLOAD_MB: intish(15, 1, 500),
-    PUBLIC_FILES_BASE_URL: z.string().default('http://localhost:4000/api/files'),
+    // Con el prefijo y la versión reales de la API: las rutas de
+    // archivos viven en /api/v1/files, y sin la versión el valor por
+    // defecto generaba enlaces que devolvían 404.
+    PUBLIC_FILES_BASE_URL: z.string().default('http://localhost:4000/api/v1/files'),
 
     // --- Empresa ---
     COMPANY_NAME: z.string().default('Mi Taller Tecnológico'),
@@ -120,10 +132,13 @@ export const envSchema = z
     path: ['PUBLIC_LINK_SECRET'],
   })
   // Si el correo está activo, Brevo necesita credenciales completas.
-  .refine((env) => !env.MAIL_ENABLED || (!!env.BREVO_API_KEY && !!env.BREVO_SENDER_EMAIL), {
-    message: 'Con MAIL_ENABLED=true debes definir BREVO_API_KEY y BREVO_SENDER_EMAIL',
-    path: ['BREVO_API_KEY'],
-  })
+  .refine(
+    (env) => !env.MAIL_ENABLED || (!!env.BREVO_API_KEY && !!env.BREVO_SENDER_EMAIL),
+    {
+      message: 'Con MAIL_ENABLED=true debes definir BREVO_API_KEY y BREVO_SENDER_EMAIL',
+      path: ['BREVO_API_KEY'],
+    },
+  )
   .refine((env) => !env.SEARCH_ENABLED || !!env.MEILI_MASTER_KEY, {
     message: 'Con SEARCH_ENABLED=true debes definir MEILI_MASTER_KEY',
     path: ['MEILI_MASTER_KEY'],

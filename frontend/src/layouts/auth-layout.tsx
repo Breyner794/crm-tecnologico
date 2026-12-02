@@ -2,6 +2,7 @@ import { Navigate, Outlet } from 'react-router-dom';
 import { Wrench } from 'lucide-react';
 
 import { useAuthStore } from '@/stores/auth-store';
+import { useBranding } from '@/hooks/use-branding';
 
 const NOMBRE_APP = import.meta.env.VITE_APP_NAME ?? 'CRM Tecnológico';
 
@@ -14,6 +15,7 @@ const NOMBRE_APP = import.meta.env.VITE_APP_NAME ?? 'CRM Tecnológico';
  */
 export function AuthLayout() {
   const user = useAuthStore((estado) => estado.user);
+  const { logoSidebar } = useBranding();
 
   // Con sesión abierta no tiene sentido volver a la pantalla de acceso.
   if (user) {
@@ -30,10 +32,20 @@ export function AuthLayout() {
         />
 
         <div className="relative flex items-center gap-2.5">
-          <div className="flex size-9 items-center justify-center rounded-lg bg-blue-600">
-            <Wrench className="size-5" />
-          </div>
-          <span className="text-sm font-semibold">{NOMBRE_APP}</span>
+          {logoSidebar ? (
+            <img
+              src={logoSidebar}
+              alt={NOMBRE_APP}
+              className="h-9 max-w-[12rem] object-contain"
+            />
+          ) : (
+            <>
+              <div className="flex size-9 items-center justify-center rounded-lg bg-blue-600">
+                <Wrench className="size-5" />
+              </div>
+              <span className="text-sm font-semibold">{NOMBRE_APP}</span>
+            </>
+          )}
         </div>
 
         <div className="relative max-w-md space-y-5">
@@ -66,10 +78,20 @@ export function AuthLayout() {
       <div className="flex items-center justify-center px-6 py-12">
         <div className="w-full max-w-sm">
           <div className="mb-8 flex items-center gap-2.5 lg:hidden">
-            <div className="flex size-9 items-center justify-center rounded-lg bg-primary">
-              <Wrench className="size-5 text-primary-foreground" />
-            </div>
-            <span className="text-sm font-semibold">{NOMBRE_APP}</span>
+            {logoSidebar ? (
+              <img
+                src={logoSidebar}
+                alt={NOMBRE_APP}
+                className="h-9 max-w-[12rem] object-contain"
+              />
+            ) : (
+              <>
+                <div className="flex size-9 items-center justify-center rounded-lg bg-primary">
+                  <Wrench className="size-5 text-primary-foreground" />
+                </div>
+                <span className="text-sm font-semibold">{NOMBRE_APP}</span>
+              </>
+            )}
           </div>
 
           <Outlet />

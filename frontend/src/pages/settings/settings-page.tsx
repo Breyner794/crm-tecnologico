@@ -19,6 +19,7 @@ import { formatDateTime } from '@/lib/utils';
 import { PageHeader } from '@/components/shared/page-header';
 import { SectionLoader } from '@/components/shared/full-page-loader';
 import { TagPrefixesCard } from '@/components/settings/tag-prefixes-card';
+import { BrandingCard } from '@/components/settings/branding-card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -75,6 +76,13 @@ export function SettingsPage() {
     borradores[key] ?? (typeof valor === 'string' ? valor : JSON.stringify(valor));
 
   const esNumero = (valor: unknown) => typeof valor === 'number';
+
+  // Los logotipos tienen su propia tarjeta: en esta lista aparecerían
+  // como una URL en una caja de texto, que no es forma de elegir una
+  // imagen.
+  const ajustesEditables = data.settings.filter(
+    (ajuste) => !ajuste.key.startsWith('marca.'),
+  );
 
   return (
     <div className="space-y-5">
@@ -136,7 +144,7 @@ export function SettingsPage() {
         </CardHeader>
 
         <CardContent className="space-y-5">
-          {data.settings.map((ajuste) => {
+          {ajustesEditables.map((ajuste) => {
             const modificado = ajuste.key in borradores;
             const numerico = esNumero(ajuste.value);
             const textoLargo =
@@ -234,6 +242,10 @@ export function SettingsPage() {
           })}
         </CardContent>
       </Card>
+
+      {/* ================= Logotipos ================= */}
+
+      <BrandingCard />
 
       {/* ================= Plantillas ================= */}
 

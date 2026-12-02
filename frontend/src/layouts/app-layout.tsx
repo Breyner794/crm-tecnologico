@@ -15,6 +15,7 @@ import {
 import { useAuthStore } from '@/stores/auth-store';
 import { navigationFor } from '@/routes/navigation';
 import { useTheme } from '@/hooks/use-theme';
+import { useBranding } from '@/hooks/use-branding';
 import { cn, initials } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, Separator, Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/primitives';
@@ -37,6 +38,7 @@ export function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const { resolvedTheme, toggle } = useTheme();
+  const { logoSidebar } = useBranding();
 
   const [menuAbierto, setMenuAbierto] = useState(false);
   const [buscadorAbierto, setBuscadorAbierto] = useState(false);
@@ -66,10 +68,20 @@ export function AppLayout() {
       >
         <div className="flex h-14 items-center justify-between gap-2 border-b px-4">
           <Link to="/" className="flex min-w-0 items-center gap-2.5">
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary">
-              <Wrench className="size-4 text-primary-foreground" />
-            </div>
-            <span className="truncate text-sm font-semibold">{NOMBRE_APP}</span>
+            {logoSidebar ? (
+              <img
+                src={logoSidebar}
+                alt={NOMBRE_APP}
+                className="h-8 max-w-[10rem] shrink-0 object-contain"
+              />
+            ) : (
+              <>
+                <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary">
+                  <Wrench className="size-4 text-primary-foreground" />
+                </div>
+                <span className="truncate text-sm font-semibold">{NOMBRE_APP}</span>
+              </>
+            )}
           </Link>
 
           <Button

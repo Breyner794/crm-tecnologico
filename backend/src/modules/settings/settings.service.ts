@@ -1,9 +1,10 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { FilesService } from '../files/files.service';
 
 /** Ajustes que la aplicación espera encontrar, con su valor inicial. */
 export const AJUSTES_POR_DEFECTO: Array<{
@@ -49,12 +50,32 @@ export const AJUSTES_POR_DEFECTO: Array<{
     isPublic: true,
   },
   {
+    key: 'marca.logoSidebar',
+    value: '',
+    description: 'Logotipo que se muestra en la barra lateral y en el acceso',
+    isPublic: true,
+  },
+  {
+    key: 'marca.favicon',
+    value: '',
+    description: 'Icono de la pestaña del navegador',
+    isPublic: true,
+  },
+  {
     key: 'ordenes.diasPromesaPorDefecto',
     value: 3,
     description: 'Días que se suman por defecto a la fecha prometida de entrega',
     isPublic: false,
   },
 ];
+
+/** Logotipos que se pueden reemplazar desde la interfaz. */
+export const CLAVES_LOGO = {
+  sidebar: 'marca.logoSidebar',
+  favicon: 'marca.favicon',
+} as const;
+
+export type LogoSlot = keyof typeof CLAVES_LOGO;
 
 /**
  * Ajustes editables desde la interfaz, para no tener que redesplegar por
@@ -67,6 +88,7 @@ export class SettingsService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly config: ConfigService,
+    private readonly files: FilesService,
   ) {}
 
   async findAll() {
@@ -122,6 +144,98 @@ export class SettingsService {
     });
 
     return ajuste;
+  }
+
+  // ------------------------------------------------------------------
+  //  Logotipos
+  // ------------------------------------------------------------------
+
+  /**
+   * Sube un logotipo y lo deja guardado en el ajuste correspondiente.
+   *
+   * El valor del ajuste es la URL pública del archivo: tanto la barra
+   * lateral como el icono de la pestaña los pide el navegador con una
+   * etiqueta que no envía la autorización, y la pantalla de acceso
+   * tiene que mostrar el logotipo antes de que exista sesión. Por eso
+   * los dos ajustes son públicos.
+   *
+   * El archivo anterior se borra: de lo contrario cada cambio de
+   * logotipo dejaría una copia huérfana en el almacenamiento.
+   */
+  async setLogo(
+    slot: LogoSlot,
+    archivo: Express.Multer.File | undefined,
+    actor: { id: string; email: string },
+  ) {
+    const clave = CLAVES_LOGO[slot];
+
+    if (!clave) {
+      throw new BadRequestException('El logotipo que intentas cambiar no existe');
+    }
+
+    if (!archivo) {
+      throw new BadRequestException('Debes elegir una imagen');
+    }
+
+    const anterior = await this.get<string>(clave, '');
+    const guardado = await this.files.save(archivo, 'marca', slot);
+
+    await this.asegurarAjusteDeMarca(clave);
+    await this.set(clave, guardado.url, actor);
+    await this.borrarArchivoDeLogo(anterior);
+
+    return { key: clave, url: guardado.url };
+  }
+
+  /** Quita el logotipo y vuelve al icono que trae la aplicación. */
+  async clearLogo(slot: LogoSlot, actor: { id: string; email: string }) {
+    const clave = CLAVES_LOGO[slot];
+
+    if (!clave) {
+      throw new BadRequestException('El logotipo que intentas quitar no existe');
+    }
+
+    const anterior = await this.get<string>(clave, '');
+
+    await this.asegurarAjusteDeMarca(clave);
+    await this.set(clave, '', actor);
+    await this.borrarArchivoDeLogo(anterior);
+
+    return { key: clave, url: '' };
+  }
+
+  /**
+   * Crea la fila del ajuste con su marca de público antes de escribir el
+   * valor.
+   *
+   * `set` hace un alta genérica que deja `isPublic` en falso, y un
+   * logotipo que no sea público no llega a la pantalla de acceso ni al
+   * icono de la pestaña, que se piden sin sesión.
+   */
+  private async asegurarAjusteDeMarca(clave: string): Promise<void> {
+    const porDefecto = AJUSTES_POR_DEFECTO.find((ajuste) => ajuste.key === clave);
+
+    if (!porDefecto) return;
+
+    await this.prisma.setting.upsert({
+      where: { key: clave },
+      create: porDefecto,
+      update: { isPublic: porDefecto.isPublic, description: porDefecto.description },
+    });
+  }
+
+  /**
+   * Borra el archivo a partir de su URL pública. Solo actúa sobre
+   * rutas de la carpeta de la marca: así un valor escrito a mano en el
+   * ajuste no puede provocar el borrado de una evidencia o una firma.
+   */
+  private async borrarArchivoDeLogo(url: string): Promise<void> {
+    if (!url) return;
+
+    const indice = url.indexOf('/marca/');
+    if (indice === -1) return;
+
+    await this.files.remove(url.slice(indice + 1));
   }
 
   /** Crea los ajustes que falten sin tocar los ya personalizados. */

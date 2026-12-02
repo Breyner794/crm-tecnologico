@@ -212,6 +212,18 @@ async function seedSettings() {
       description: 'Días que se suman por defecto a la fecha prometida',
       isPublic: false,
     },
+    {
+      key: 'marca.logoSidebar',
+      value: '',
+      description: 'Logotipo del menú lateral y de la pantalla de acceso',
+      isPublic: true,
+    },
+    {
+      key: 'marca.favicon',
+      value: '',
+      description: 'Icono de la pestaña del navegador',
+      isPublic: true,
+    },
   ];
 
   let creados = 0;

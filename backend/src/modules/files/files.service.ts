@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
 import { createReadStream, existsSync } from 'node:fs';
@@ -36,6 +41,16 @@ const TIPOS_PERMITIDOS: Record<string, string[]> = {
   ],
   // Firmas de entrega capturadas en pantalla.
   firmas: ['image/png', 'image/jpeg', 'image/webp'],
+  // Logotipos de la marca del taller: el de la barra lateral y el icono
+  // de la pestaña. Sin SVG a propósito: un SVG es código que el
+  // navegador ejecuta y estos archivos se sirven sin sesión.
+  marca: [
+    'image/png',
+    'image/webp',
+    'image/jpeg',
+    'image/x-icon',
+    'image/vnd.microsoft.icon',
+  ],
 };
 
 /** Extensiones que nunca se aceptan, por mucho que el tipo declarado cuadre. */
@@ -89,7 +104,7 @@ export class FilesService {
     this.maxBytes = this.config.get<number>('storage.maxUploadBytes', 15 * 1024 * 1024);
     this.urlBase = this.config.get<string>(
       'storage.publicBaseUrl',
-      'http://localhost:4000/api/files',
+      'http://localhost:4000/api/v1/files',
     );
   }
 
@@ -235,6 +250,8 @@ export class FilesService {
       'video/quicktime': '.mov',
       'application/pdf': '.pdf',
       'application/zip': '.zip',
+      'image/x-icon': '.ico',
+      'image/vnd.microsoft.icon': '.ico',
       'text/plain': '.txt',
     };
 
