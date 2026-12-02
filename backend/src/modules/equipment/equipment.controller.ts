@@ -51,14 +51,20 @@ export class EquipmentController {
   @Post('etiquetas/prefijos')
   @ApiOperation({ summary: 'Crear un consecutivo de etiqueta interna' })
   @Audit({ action: 'equipment.tag_prefix_created', entity: 'Setting' })
-  createTagPrefix(@Body() dto: CreateTagPrefixDto, @CurrentUser() actor: AuthenticatedUser) {
+  createTagPrefix(
+    @Body() dto: CreateTagPrefixDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
     return this.tags.crearPrefijo(dto, actor);
   }
 
   @Delete('etiquetas/prefijos/:prefix')
   @ApiOperation({ summary: 'Quitar un consecutivo (los equipos rotulados no se tocan)' })
   @Audit({ action: 'equipment.tag_prefix_deleted', entity: 'Setting' })
-  removeTagPrefix(@Param('prefix') prefix: string, @CurrentUser() actor: AuthenticatedUser) {
+  removeTagPrefix(
+    @Param('prefix') prefix: string,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
     return this.tags.eliminarPrefijo(prefix, actor);
   }
 
@@ -131,14 +137,20 @@ export class EquipmentController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Deshacer la baja de un equipo' })
   @Audit({ action: 'equipment.restored', entity: 'Equipment', entityIdFrom: 'params' })
-  restore(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() actor: AuthenticatedUser) {
+  restore(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
     return this.equipment.restore(id, actor);
   }
 
   @Delete(':id')
   @ApiOperation({ summary: 'Dar de baja el equipo' })
   @Audit({ action: 'equipment.deleted', entity: 'Equipment', entityIdFrom: 'params' })
-  remove(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() actor: AuthenticatedUser) {
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
     return this.equipment.remove(id, actor);
   }
 }

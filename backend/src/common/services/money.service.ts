@@ -86,10 +86,7 @@ export class MoneyService {
       case PriceTier.CUSTOM:
         // Un precio manual al menos no puede bajar del mínimo más bajo
         // configurado para el artículo.
-        return D.min(
-          this.dec(item.priceDistributorMin),
-          this.dec(item.priceEndUserMin),
-        );
+        return D.min(this.dec(item.priceDistributorMin), this.dec(item.priceEndUserMin));
       default:
         return this.dec(item.priceEndUserMin);
     }
@@ -178,7 +175,10 @@ export class MoneyService {
 
   /** Totales del documento a partir de sus líneas. */
   documentTotals(params: {
-    lines: Array<{ lineTotal: Decimal | number | string; lineCost?: Decimal | number | string }>;
+    lines: Array<{
+      lineTotal: Decimal | number | string;
+      lineCost?: Decimal | number | string;
+    }>;
     globalDiscount?: Decimal | number | string;
     taxRate?: Decimal | number | string;
   }): {
@@ -222,7 +222,11 @@ export class MoneyService {
   ): Decimal {
     const ingreso = this.dec(revenue);
     if (ingreso.isZero()) return new D(0);
-    return ingreso.sub(this.dec(cost)).div(ingreso).mul(100).toDecimalPlaces(2, D.ROUND_HALF_UP);
+    return ingreso
+      .sub(this.dec(cost))
+      .div(ingreso)
+      .mul(100)
+      .toDecimalPlaces(2, D.ROUND_HALF_UP);
   }
 
   /** Serializa Decimal a número para las respuestas JSON. */

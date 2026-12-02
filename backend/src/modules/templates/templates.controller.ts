@@ -53,7 +53,11 @@ export class TemplatesController {
 
   @Post()
   @ApiOperation({ summary: 'Crear una plantilla' })
-  @Audit({ action: 'template.created', entity: 'DocumentTemplate', entityIdFrom: 'result' })
+  @Audit({
+    action: 'template.created',
+    entity: 'DocumentTemplate',
+    entityIdFrom: 'result',
+  })
   create(@Body() dto: CreateTemplateDto, @CurrentUser() actor: AuthenticatedUser) {
     return this.templates.create(dto, actor);
   }

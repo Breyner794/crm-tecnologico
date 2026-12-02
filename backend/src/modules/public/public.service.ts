@@ -198,10 +198,7 @@ export class PublicService {
    * Órdenes en curso sin ningún dato identificable del cliente. Solo el
    * número de orden, la descripción del problema y el estado.
    */
-  async getPendingBoard(params: {
-    status?: OrderStatus[];
-    limit?: number;
-  }) {
+  async getPendingBoard(params: { status?: OrderStatus[]; limit?: number }) {
     const estados =
       params.status?.filter((e) => ESTADOS_EN_TABLERO.includes(e)) ?? ESTADOS_EN_TABLERO;
 
@@ -296,53 +293,51 @@ export class PublicService {
    * costos del taller, márgenes, el técnico asignado, la clave de
    * desbloqueo y los datos de otros clientes.
    */
-  private presentForCustomer(
-    orden: {
-      orderNumber: string;
-      status: OrderStatus;
-      serviceKind: string;
-      reportedProblem: string;
-      publicDescription: string | null;
-      solution: string | null;
-      recommendations: string | null;
-      intakeAccessories: unknown;
-      intakeCondition: string | null;
-      customerNotes: string | null;
-      totalCost: Prisma.Decimal;
-      currency: string;
-      isPaid: boolean;
-      serviceWarrantyDays: number;
-      receivedAt: Date;
-      promisedAt: Date | null;
-      completedAt: Date | null;
-      deliveredAt: Date | null;
-      cancelledAt: Date | null;
-      equipment: { type: string; brand: string | null; model: string | null } | null;
-      notes: Array<{ body: string; createdAt: Date }>;
-      evidences: Array<{
-        kind: string;
-        fileUrl: string;
-        thumbnailUrl: string | null;
-        caption: string | null;
-      }>;
-      statusHistory: Array<{ toStatus: OrderStatus; createdAt: Date }>;
-      parts: Array<{
-        description: string;
-        quantity: number;
-        condition: string;
-        hasWarranty: boolean;
-        warrantyMonths: number;
-      }>;
-      warranties: Array<{
-        code: string;
-        itemName: string;
-        status: string;
-        months: number;
-        startsAt: Date;
-        endsAt: Date | null;
-      }>;
-    },
-  ) {
+  private presentForCustomer(orden: {
+    orderNumber: string;
+    status: OrderStatus;
+    serviceKind: string;
+    reportedProblem: string;
+    publicDescription: string | null;
+    solution: string | null;
+    recommendations: string | null;
+    intakeAccessories: unknown;
+    intakeCondition: string | null;
+    customerNotes: string | null;
+    totalCost: Prisma.Decimal;
+    currency: string;
+    isPaid: boolean;
+    serviceWarrantyDays: number;
+    receivedAt: Date;
+    promisedAt: Date | null;
+    completedAt: Date | null;
+    deliveredAt: Date | null;
+    cancelledAt: Date | null;
+    equipment: { type: string; brand: string | null; model: string | null } | null;
+    notes: Array<{ body: string; createdAt: Date }>;
+    evidences: Array<{
+      kind: string;
+      fileUrl: string;
+      thumbnailUrl: string | null;
+      caption: string | null;
+    }>;
+    statusHistory: Array<{ toStatus: OrderStatus; createdAt: Date }>;
+    parts: Array<{
+      description: string;
+      quantity: number;
+      condition: string;
+      hasWarranty: boolean;
+      warrantyMonths: number;
+    }>;
+    warranties: Array<{
+      code: string;
+      itemName: string;
+      status: string;
+      months: number;
+      startsAt: Date;
+      endsAt: Date | null;
+    }>;
+  }) {
     return {
       orderNumber: orden.orderNumber,
       status: orden.status,

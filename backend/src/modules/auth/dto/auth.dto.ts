@@ -19,8 +19,7 @@ const normalizarEmail = ({ value }: { value: unknown }) =>
  * Política de contraseñas. Se valida aquí y también en el servicio,
  * porque el cambio de contraseña puede originarse en flujos distintos.
  */
-export const REGLA_PASSWORD =
-  /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{10,}$/;
+export const REGLA_PASSWORD = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{10,}$/;
 
 export const MENSAJE_PASSWORD =
   'La contraseña debe tener al menos 10 caracteres e incluir mayúscula, ' +

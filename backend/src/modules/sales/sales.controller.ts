@@ -59,7 +59,10 @@ export class SalesController {
     summary: 'Confirmar un borrador: descuenta inventario y emite garantías',
   })
   @Audit({ action: 'sale.confirmed', entity: 'Sale', entityIdFrom: 'params' })
-  confirm(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() actor: AuthenticatedUser) {
+  confirm(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
     return this.sales.confirm(id, actor);
   }
 

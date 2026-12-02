@@ -111,7 +111,13 @@ export class MailService {
     });
 
     await this.dispatch(
-      { to: [{ email: this.adminEmail }], subject, html, text, tags: ['alerta', 'critico'] },
+      {
+        to: [{ email: this.adminEmail }],
+        subject,
+        html,
+        text,
+        tags: ['alerta', 'critico'],
+      },
       1,
     );
   }

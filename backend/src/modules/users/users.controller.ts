@@ -76,7 +76,11 @@ export class UsersController {
   @Post(':id/password')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Asignar una contraseña nueva a un usuario' })
-  @Audit({ action: 'user.password_reset_by_admin', entity: 'User', entityIdFrom: 'params' })
+  @Audit({
+    action: 'user.password_reset_by_admin',
+    entity: 'User',
+    entityIdFrom: 'params',
+  })
   resetPassword(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: AdminResetPasswordDto,
@@ -89,7 +93,10 @@ export class UsersController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Quitar el bloqueo por intentos fallidos' })
   @Audit({ action: 'user.unlocked', entity: 'User', entityIdFrom: 'params' })
-  unlock(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() actor: AuthenticatedUser) {
+  unlock(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
     return this.users.unlock(id, actor);
   }
 
@@ -103,7 +110,10 @@ export class UsersController {
   @Delete(':id')
   @ApiOperation({ summary: 'Dar de baja un usuario (baja lógica)' })
   @Audit({ action: 'user.deleted', entity: 'User', entityIdFrom: 'params' })
-  remove(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() actor: AuthenticatedUser) {
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
     return this.users.remove(id, actor);
   }
 
@@ -111,7 +121,10 @@ export class UsersController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Restaurar un usuario dado de baja' })
   @Audit({ action: 'user.restored', entity: 'User', entityIdFrom: 'params' })
-  restore(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() actor: AuthenticatedUser) {
+  restore(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
     return this.users.restore(id, actor);
   }
 }

@@ -1,4 +1,9 @@
-import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
+import {
+  CallHandler,
+  ExecutionContext,
+  Injectable,
+  NestInterceptor,
+} from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
@@ -30,9 +35,9 @@ export class AuditInterceptor implements NestInterceptor {
 
     if (!metadata) return next.handle();
 
-    const request = context.switchToHttp().getRequest<
-      RequestWithUser & { auditBefore?: unknown }
-    >();
+    const request = context
+      .switchToHttp()
+      .getRequest<RequestWithUser & { auditBefore?: unknown }>();
 
     return next.handle().pipe(
       tap((result) => {

@@ -54,9 +54,10 @@ export class PaginationDto {
     allowed: readonly T[],
     fallback: T,
   ): Record<string, 'asc' | 'desc'> {
-    const campo = this.sortBy && (allowed as readonly string[]).includes(this.sortBy)
-      ? this.sortBy
-      : fallback;
+    const campo =
+      this.sortBy && (allowed as readonly string[]).includes(this.sortBy)
+        ? this.sortBy
+        : fallback;
     return { [campo]: this.sortOrder };
   }
 }

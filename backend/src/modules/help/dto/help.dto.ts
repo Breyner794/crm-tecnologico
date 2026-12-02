@@ -110,7 +110,10 @@ export class CreateHelpResourceDto {
   @IsUUID('4')
   categoryId?: string;
 
-  @ApiPropertyOptional({ description: 'Etiquetas para filtrar', example: ['bios', 'lenovo'] })
+  @ApiPropertyOptional({
+    description: 'Etiquetas para filtrar',
+    example: ['bios', 'lenovo'],
+  })
   @IsOptional()
   @IsArray()
   @IsString({ each: true })

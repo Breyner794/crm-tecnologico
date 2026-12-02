@@ -38,9 +38,7 @@ export class JwtAuthGuard implements CanActivate {
     const token = this.extractToken(request);
 
     if (!token) {
-      throw new UnauthorizedException(
-        'Esta operación requiere iniciar sesión',
-      );
+      throw new UnauthorizedException('Esta operación requiere iniciar sesión');
     }
 
     const payload = await this.tokens.verifyAccessToken(token);

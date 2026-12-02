@@ -39,7 +39,9 @@ export class BrevoProvider implements OnModuleInit {
       // La validación del entorno ya lo impide, pero si alguien cambia la
       // configuración en caliente conviene degradar en vez de reventar.
       this.enabled = false;
-      this.logger.error('MAIL_ENABLED=true pero falta BREVO_API_KEY. Correos desactivados.');
+      this.logger.error(
+        'MAIL_ENABLED=true pero falta BREVO_API_KEY. Correos desactivados.',
+      );
       return;
     }
 
@@ -68,7 +70,8 @@ export class BrevoProvider implements OnModuleInit {
     mensaje.subject = job.subject;
     mensaje.htmlContent = job.html;
     if (job.text) mensaje.textContent = job.text;
-    if (job.replyTo) mensaje.replyTo = { email: job.replyTo.email, name: job.replyTo.name };
+    if (job.replyTo)
+      mensaje.replyTo = { email: job.replyTo.email, name: job.replyTo.name };
     if (job.tags?.length) mensaje.tags = job.tags;
 
     try {
@@ -79,7 +82,9 @@ export class BrevoProvider implements OnModuleInit {
     } catch (error) {
       // El SDK envuelve el error HTTP; se extrae lo útil para el log.
       const detalle = this.describeError(error);
-      this.logger.error(`Fallo al enviar "${job.subject}" a ${job.to[0]?.email}: ${detalle}`);
+      this.logger.error(
+        `Fallo al enviar "${job.subject}" a ${job.to[0]?.email}: ${detalle}`,
+      );
       throw new Error(`Brevo rechazó el envío: ${detalle}`);
     }
   }

@@ -151,11 +151,31 @@ export interface GrupoMarcadores {
 const EMPRESA: GrupoMarcadores = {
   group: 'Empresa',
   markers: [
-    { key: 'empresa.nombre', description: 'Nombre del taller', example: 'Servicio Técnico Andino' },
-    { key: 'empresa.identificacion', description: 'NIT o identificación fiscal', example: '900123456-7' },
-    { key: 'empresa.direccion', description: 'Dirección del local', example: 'Calle 10 #4-55, Cali' },
-    { key: 'empresa.telefono', description: 'Teléfono de contacto', example: '+57 318 555 0199' },
-    { key: 'empresa.correo', description: 'Correo de contacto', example: 'contacto@taller.test' },
+    {
+      key: 'empresa.nombre',
+      description: 'Nombre del taller',
+      example: 'Servicio Técnico Andino',
+    },
+    {
+      key: 'empresa.identificacion',
+      description: 'NIT o identificación fiscal',
+      example: '900123456-7',
+    },
+    {
+      key: 'empresa.direccion',
+      description: 'Dirección del local',
+      example: 'Calle 10 #4-55, Cali',
+    },
+    {
+      key: 'empresa.telefono',
+      description: 'Teléfono de contacto',
+      example: '+57 318 555 0199',
+    },
+    {
+      key: 'empresa.correo',
+      description: 'Correo de contacto',
+      example: 'contacto@taller.test',
+    },
     { key: 'fecha.hoy', description: 'Fecha de hoy', example: '29/11/2026' },
   ],
 };
@@ -163,11 +183,27 @@ const EMPRESA: GrupoMarcadores = {
 const CLIENTE: GrupoMarcadores = {
   group: 'Cliente',
   markers: [
-    { key: 'cliente.nombre', description: 'Nombre o razón social', example: 'María Restrepo' },
-    { key: 'cliente.codigo', description: 'Código interno del cliente', example: 'CLI-000123' },
+    {
+      key: 'cliente.nombre',
+      description: 'Nombre o razón social',
+      example: 'María Restrepo',
+    },
+    {
+      key: 'cliente.codigo',
+      description: 'Código interno del cliente',
+      example: 'CLI-000123',
+    },
     { key: 'cliente.documento', description: 'Documento o NIT', example: '1098765432' },
-    { key: 'cliente.telefono', description: 'Teléfono principal', example: '+57 300 123 4567' },
-    { key: 'cliente.correo', description: 'Correo del cliente', example: 'maria@correo.test' },
+    {
+      key: 'cliente.telefono',
+      description: 'Teléfono principal',
+      example: '+57 300 123 4567',
+    },
+    {
+      key: 'cliente.correo',
+      description: 'Correo del cliente',
+      example: 'maria@correo.test',
+    },
     { key: 'cliente.ciudad', description: 'Ciudad del cliente', example: 'Cali' },
   ],
 };
@@ -179,7 +215,11 @@ const EQUIPO: GrupoMarcadores = {
     { key: 'equipo.marca', description: 'Marca', example: 'Lenovo' },
     { key: 'equipo.modelo', description: 'Modelo', example: 'ThinkPad T480' },
     { key: 'equipo.serie', description: 'Número de serie', example: 'PF1XJ9K2' },
-    { key: 'equipo.etiqueta', description: 'Etiqueta interna del taller', example: 'EQ-0241' },
+    {
+      key: 'equipo.etiqueta',
+      description: 'Etiqueta interna del taller',
+      example: 'EQ-0241',
+    },
   ],
 };
 
@@ -190,20 +230,60 @@ const ORDEN: GrupoMarcadores = {
     { key: 'orden.estado', description: 'Estado actual', example: 'En reparación' },
     { key: 'orden.prioridad', description: 'Prioridad', example: 'Normal' },
     { key: 'orden.tipoServicio', description: 'Tipo de servicio', example: 'Hardware' },
-    { key: 'orden.problema', description: 'Falla reportada por el cliente', example: 'No enciende' },
-    { key: 'orden.diagnostico', description: 'Diagnóstico del técnico', example: 'Fuente dañada' },
-    { key: 'orden.solucion', description: 'Trabajo realizado', example: 'Se reemplazó la fuente' },
-    { key: 'orden.recomendaciones', description: 'Recomendaciones al cliente', example: 'Usar regulador de voltaje' },
+    {
+      key: 'orden.problema',
+      description: 'Falla reportada por el cliente',
+      example: 'No enciende',
+    },
+    {
+      key: 'orden.diagnostico',
+      description: 'Diagnóstico del técnico',
+      example: 'Fuente dañada',
+    },
+    {
+      key: 'orden.solucion',
+      description: 'Trabajo realizado',
+      example: 'Se reemplazó la fuente',
+    },
+    {
+      key: 'orden.recomendaciones',
+      description: 'Recomendaciones al cliente',
+      example: 'Usar regulador de voltaje',
+    },
     { key: 'orden.tecnico', description: 'Técnico responsable', example: 'Andrés Gómez' },
-    { key: 'orden.manoDeObra', description: 'Importe de la mano de obra', example: '120000.00' },
-    { key: 'orden.componentes', description: 'Importe de los componentes', example: '85000.00' },
+    {
+      key: 'orden.manoDeObra',
+      description: 'Importe de la mano de obra',
+      example: '120000.00',
+    },
+    {
+      key: 'orden.componentes',
+      description: 'Importe de los componentes',
+      example: '85000.00',
+    },
     { key: 'orden.descuento', description: 'Descuento aplicado', example: '0.00' },
     { key: 'orden.total', description: 'Total de la orden', example: '205000.00' },
     { key: 'orden.moneda', description: 'Moneda de la orden', example: 'COP' },
-    { key: 'orden.fechaRecepcion', description: 'Fecha en que se recibió el equipo', example: '20/11/2026' },
-    { key: 'orden.fechaPromesa', description: 'Fecha prometida de entrega', example: '23/11/2026' },
-    { key: 'orden.fechaEntrega', description: 'Fecha de entrega real', example: '24/11/2026' },
-    { key: 'orden.diasGarantiaServicio', description: 'Días de garantía de la mano de obra', example: '30' },
+    {
+      key: 'orden.fechaRecepcion',
+      description: 'Fecha en que se recibió el equipo',
+      example: '20/11/2026',
+    },
+    {
+      key: 'orden.fechaPromesa',
+      description: 'Fecha prometida de entrega',
+      example: '23/11/2026',
+    },
+    {
+      key: 'orden.fechaEntrega',
+      description: 'Fecha de entrega real',
+      example: '24/11/2026',
+    },
+    {
+      key: 'orden.diasGarantiaServicio',
+      description: 'Días de garantía de la mano de obra',
+      example: '30',
+    },
     {
       key: 'orden.enlaceSeguimiento',
       description: 'Enlace público para consultar el avance',
@@ -217,9 +297,21 @@ const VENTA: GrupoMarcadores = {
   markers: [
     { key: 'venta.numero', description: 'Número de la venta', example: 'VTA-2026-00087' },
     { key: 'venta.fecha', description: 'Fecha de la venta', example: '28/11/2026' },
-    { key: 'venta.vendedor', description: 'Quien atendió la venta', example: 'Laura Peña' },
-    { key: 'venta.items', description: 'Listado de artículos, uno por línea', example: '2 x Memoria RAM 8 GB — 180000.00' },
-    { key: 'venta.subtotal', description: 'Subtotal antes de impuesto', example: '180000.00' },
+    {
+      key: 'venta.vendedor',
+      description: 'Quien atendió la venta',
+      example: 'Laura Peña',
+    },
+    {
+      key: 'venta.items',
+      description: 'Listado de artículos, uno por línea',
+      example: '2 x Memoria RAM 8 GB — 180000.00',
+    },
+    {
+      key: 'venta.subtotal',
+      description: 'Subtotal antes de impuesto',
+      example: '180000.00',
+    },
     { key: 'venta.descuento', description: 'Descuento aplicado', example: '0.00' },
     { key: 'venta.impuesto', description: 'Impuesto', example: '34200.00' },
     { key: 'venta.total', description: 'Total de la venta', example: '214200.00' },

@@ -74,7 +74,14 @@ export class SearchService implements OnModuleInit {
     if (!this.client) return;
 
     await this.ensureIndex(INDICES.customers, {
-      searchableAttributes: ['fullName', 'companyName', 'code', 'documentId', 'phone', 'email'],
+      searchableAttributes: [
+        'fullName',
+        'companyName',
+        'code',
+        'documentId',
+        'phone',
+        'email',
+      ],
       filterableAttributes: ['type', 'city', 'defaultPriceTier'],
       sortableAttributes: ['createdAt', 'fullName'],
     });
@@ -89,7 +96,13 @@ export class SearchService implements OnModuleInit {
         'equipmentLabel',
         'serialNumber',
       ],
-      filterableAttributes: ['status', 'priority', 'serviceKind', 'assignedToId', 'customerId'],
+      filterableAttributes: [
+        'status',
+        'priority',
+        'serviceKind',
+        'assignedToId',
+        'customerId',
+      ],
       sortableAttributes: ['receivedAt', 'promisedAt'],
     });
 
@@ -162,7 +175,8 @@ export class SearchService implements OnModuleInit {
       | { brand?: string | null; model?: string | null; serialNumber?: string | null }
       | null
       | undefined;
-    const cliente = orden.customer as { fullName?: string; id?: string } | null | undefined;
+    const cliente = orden.customer as
+      { fullName?: string; id?: string } | null | undefined;
 
     await this.addDocument(INDICES.orders, {
       id: orden.id,
@@ -176,9 +190,12 @@ export class SearchService implements OnModuleInit {
       assignedToId: (orden.assignedTo as { id?: string } | null)?.id ?? null,
       customerId: cliente?.id ?? null,
       customerName: cliente?.fullName ?? null,
-      equipmentLabel: equipo ? [equipo.brand, equipo.model].filter(Boolean).join(' ') : null,
+      equipmentLabel: equipo
+        ? [equipo.brand, equipo.model].filter(Boolean).join(' ')
+        : null,
       serialNumber: equipo?.serialNumber ?? null,
-      receivedAt: orden.receivedAt instanceof Date ? orden.receivedAt.getTime() : undefined,
+      receivedAt:
+        orden.receivedAt instanceof Date ? orden.receivedAt.getTime() : undefined,
     });
   }
 
@@ -282,7 +299,10 @@ export class SearchService implements OnModuleInit {
       }
     }
 
-    return { ...(await this.searchWithPostgres(texto, limit)), engine: 'postgres' as const };
+    return {
+      ...(await this.searchWithPostgres(texto, limit)),
+      engine: 'postgres' as const,
+    };
   }
 
   /** Alternativa sobre PostgreSQL cuando Meilisearch no está. */
@@ -327,7 +347,12 @@ export class SearchService implements OnModuleInit {
       this.prisma.inventoryItem.findMany({
         where: {
           deletedAt: null,
-          OR: [{ name: contiene }, { sku: contiene }, { barcode: contiene }, { brand: contiene }],
+          OR: [
+            { name: contiene },
+            { sku: contiene },
+            { barcode: contiene },
+            { brand: contiene },
+          ],
         },
         select: {
           id: true,
@@ -370,7 +395,8 @@ export class SearchService implements OnModuleInit {
         assignedTo: { select: { id: true } },
       },
     });
-    for (const o of ordenes) await this.indexOrder(o as unknown as Record<string, unknown>);
+    for (const o of ordenes)
+      await this.indexOrder(o as unknown as Record<string, unknown>);
 
     this.logger.log(
       `Reindexado completo: ${clientes.length} clientes, ${ordenes.length} órdenes, ` +
@@ -388,7 +414,10 @@ export class SearchService implements OnModuleInit {
   //  Internos
   // ==================================================================
 
-  private async addDocument(indice: string, documento: Record<string, unknown>): Promise<void> {
+  private async addDocument(
+    indice: string,
+    documento: Record<string, unknown>,
+  ): Promise<void> {
     if (!this.isAvailable() || !this.client) return;
 
     try {

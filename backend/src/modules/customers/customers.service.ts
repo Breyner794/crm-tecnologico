@@ -159,7 +159,14 @@ export class CustomersService {
   async getHistory(id: string) {
     const cliente = await this.prisma.customer.findUnique({
       where: { id },
-      select: { id: true, code: true, fullName: true, type: true, phone: true, email: true },
+      select: {
+        id: true,
+        code: true,
+        fullName: true,
+        type: true,
+        phone: true,
+        email: true,
+      },
     });
 
     if (!cliente) throw new NotFoundException('El cliente no existe');
@@ -229,7 +236,13 @@ export class CustomersService {
       }),
     ]);
 
-    return { customer: cliente, equipment: equipos, orders: ordenes, sales: ventas, warranties: garantias };
+    return {
+      customer: cliente,
+      equipment: equipos,
+      orders: ordenes,
+      sales: ventas,
+      warranties: garantias,
+    };
   }
 
   /** Búsqueda rápida para los selectores (al crear una orden o venta). */
@@ -272,7 +285,8 @@ export class CustomersService {
   async update(id: string, dto: UpdateCustomerDto, actor: { id: string; email: string }) {
     const anterior = await this.prisma.customer.findUnique({ where: { id } });
 
-    if (!anterior || anterior.deletedAt) throw new NotFoundException('El cliente no existe');
+    if (!anterior || anterior.deletedAt)
+      throw new NotFoundException('El cliente no existe');
 
     if (dto.documentId && dto.documentId !== anterior.documentId) {
       const duplicado = await this.prisma.customer.findFirst({
@@ -337,7 +351,8 @@ export class CustomersService {
       select: { id: true, code: true, fullName: true, deletedAt: true },
     });
 
-    if (!cliente || cliente.deletedAt) throw new NotFoundException('El cliente no existe');
+    if (!cliente || cliente.deletedAt)
+      throw new NotFoundException('El cliente no existe');
 
     const abiertas = await this.prisma.serviceOrder.count({
       where: {
@@ -378,7 +393,8 @@ export class CustomersService {
     const cliente = await this.prisma.customer.findUnique({ where: { id } });
 
     if (!cliente) throw new NotFoundException('El cliente no existe');
-    if (!cliente.deletedAt) throw new BadRequestException('Este cliente no está dado de baja');
+    if (!cliente.deletedAt)
+      throw new BadRequestException('Este cliente no está dado de baja');
 
     const restaurado = await this.prisma.customer.update({
       where: { id },

@@ -75,7 +75,10 @@ export class InventoryController {
     entity: 'InventoryCategory',
     entityIdFrom: 'result',
   })
-  createCategory(@Body() dto: CreateCategoryDto, @CurrentUser() actor: AuthenticatedUser) {
+  createCategory(
+    @Body() dto: CreateCategoryDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
     return this.inventory.createCategory(dto, actor);
   }
 
@@ -130,7 +133,10 @@ export class InventoryController {
     entity: 'InventoryItem',
     entityIdFrom: 'result',
   })
-  createItem(@Body() dto: CreateInventoryItemDto, @CurrentUser() actor: AuthenticatedUser) {
+  createItem(
+    @Body() dto: CreateInventoryItemDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
     return this.inventory.createItem(dto, actor);
   }
 
@@ -159,7 +165,11 @@ export class InventoryController {
   @Patch(':id')
   @AdminOnly()
   @ApiOperation({ summary: 'Actualizar datos o precios del artículo' })
-  @Audit({ action: 'inventory.item_updated', entity: 'InventoryItem', entityIdFrom: 'params' })
+  @Audit({
+    action: 'inventory.item_updated',
+    entity: 'InventoryItem',
+    entityIdFrom: 'params',
+  })
   updateItem(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateInventoryItemDto,
@@ -171,7 +181,11 @@ export class InventoryController {
   @Post(':id/movimientos')
   @AdminOnly()
   @ApiOperation({ summary: 'Registrar una entrada o salida de existencias' })
-  @Audit({ action: 'inventory.stock_moved', entity: 'InventoryItem', entityIdFrom: 'params' })
+  @Audit({
+    action: 'inventory.stock_moved',
+    entity: 'InventoryItem',
+    entityIdFrom: 'params',
+  })
   createMovement(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CreateStockMovementDto,
@@ -183,8 +197,15 @@ export class InventoryController {
   @Delete(':id')
   @AdminOnly()
   @ApiOperation({ summary: 'Eliminar el artículo del catálogo' })
-  @Audit({ action: 'inventory.item_deleted', entity: 'InventoryItem', entityIdFrom: 'params' })
-  removeItem(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() actor: AuthenticatedUser) {
+  @Audit({
+    action: 'inventory.item_deleted',
+    entity: 'InventoryItem',
+    entityIdFrom: 'params',
+  })
+  removeItem(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
     return this.inventory.removeItem(id, actor);
   }
 }

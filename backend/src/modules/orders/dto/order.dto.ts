@@ -139,7 +139,9 @@ export class CreateOrderDto {
   @MaxLength(200)
   accessCredentials?: string;
 
-  @ApiPropertyOptional({ description: 'El cliente confirma que tiene respaldo de sus datos' })
+  @ApiPropertyOptional({
+    description: 'El cliente confirma que tiene respaldo de sus datos',
+  })
   @IsOptional()
   @IsBoolean()
   hasBackup?: boolean;
@@ -156,7 +158,9 @@ export class CreateOrderDto {
   @Min(0)
   laborCost?: number;
 
-  @ApiPropertyOptional({ description: 'Enviar al cliente el enlace de seguimiento por correo' })
+  @ApiPropertyOptional({
+    description: 'Enviar al cliente el enlace de seguimiento por correo',
+  })
   @IsOptional()
   @IsBoolean()
   sendTrackingEmail?: boolean;
@@ -284,7 +288,9 @@ export class UpdateOrderAdminDto extends UpdateOrderTechnicalDto {
   @MaxLength(200)
   accessCredentials?: string;
 
-  @ApiPropertyOptional({ description: 'El cliente confirma que tiene respaldo de sus datos' })
+  @ApiPropertyOptional({
+    description: 'El cliente confirma que tiene respaldo de sus datos',
+  })
   @IsOptional()
   @IsBoolean()
   hasBackup?: boolean;
@@ -391,7 +397,10 @@ export class CreateOrderNoteDto {
 }
 
 export class CreateOrderEvidenceDto {
-  @ApiProperty({ enum: EvidenceKind, description: 'Antes, después, recepción o documento' })
+  @ApiProperty({
+    enum: EvidenceKind,
+    description: 'Antes, después, recepción o documento',
+  })
   @IsEnum(EvidenceKind, { message: 'El tipo de evidencia no es válido' })
   kind: EvidenceKind;
 
@@ -436,7 +445,8 @@ export class CreateOrderEvidenceDto {
 
 export class AddOrderPartDto {
   @ApiPropertyOptional({
-    description: 'Artículo del inventario. Se omite si el componente no se maneja en catálogo.',
+    description:
+      'Artículo del inventario. Se omite si el componente no se maneja en catálogo.',
   })
   @IsOptional()
   @IsUUID('4')

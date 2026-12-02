@@ -32,7 +32,13 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
-function layout({ title, preheader, companyName, body, footerNote }: LayoutOptions): string {
+function layout({
+  title,
+  preheader,
+  companyName,
+  body,
+  footerNote,
+}: LayoutOptions): string {
   return `<!doctype html>
 <html lang="es">
 <head>
@@ -125,10 +131,14 @@ export const plantillas = {
     minutes: number;
   }): { subject: string; html: string; text: string } {
     const body =
-      parrafo(`Hola <strong>${escapeHtml(params.fullName)}</strong>, se creó una cuenta para ti en el sistema de ${escapeHtml(params.companyName)}.`) +
+      parrafo(
+        `Hola <strong>${escapeHtml(params.fullName)}</strong>, se creó una cuenta para ti en el sistema de ${escapeHtml(params.companyName)}.`,
+      ) +
       parrafo('Para activarla e iniciar sesión por primera vez, usa este código:') +
       codigoGrande(params.code) +
-      parrafo(`El código vence en ${params.minutes} minutos. Si no reconoces esta solicitud, ignora el mensaje y avisa al administrador.`);
+      parrafo(
+        `El código vence en ${params.minutes} minutos. Si no reconoces esta solicitud, ignora el mensaje y avisa al administrador.`,
+      );
 
     return {
       subject: `Confirma tu cuenta — código ${params.code}`,
@@ -150,11 +160,17 @@ export const plantillas = {
     minutes: number;
   }): { subject: string; html: string; text: string } {
     const body =
-      parrafo(`Hola <strong>${escapeHtml(params.fullName)}</strong>, recibimos una solicitud para restablecer tu contraseña.`) +
+      parrafo(
+        `Hola <strong>${escapeHtml(params.fullName)}</strong>, recibimos una solicitud para restablecer tu contraseña.`,
+      ) +
       parrafo('Ingresa este código en la pantalla de recuperación:') +
       codigoGrande(params.code) +
-      parrafo(`El código vence en ${params.minutes} minutos y solo puede usarse una vez.`) +
-      parrafo(`<strong>Si no fuiste tú</strong>, no hagas nada: tu contraseña actual sigue siendo válida. Avisa al administrador para que revise el acceso a tu cuenta.`);
+      parrafo(
+        `El código vence en ${params.minutes} minutos y solo puede usarse una vez.`,
+      ) +
+      parrafo(
+        `<strong>Si no fuiste tú</strong>, no hagas nada: tu contraseña actual sigue siendo válida. Avisa al administrador para que revise el acceso a tu cuenta.`,
+      );
 
     return {
       subject: `Código para restablecer tu contraseña: ${params.code}`,
@@ -248,7 +264,9 @@ export const plantillas = {
     trackingUrl?: string;
   }): { subject: string; html: string; text: string } {
     const body =
-      parrafo(`La orden <strong>${escapeHtml(params.orderNumber)}</strong> cambió de estado.`) +
+      parrafo(
+        `La orden <strong>${escapeHtml(params.orderNumber)}</strong> cambió de estado.`,
+      ) +
       tabla(
         filaDato('Estado', params.statusLabel) +
           filaDato('Cliente', params.customerName) +
@@ -278,11 +296,22 @@ export const plantillas = {
     equipment?: string;
   }): { subject: string; html: string; text: string } {
     const body =
-      parrafo(`Hola <strong>${escapeHtml(params.customerName)}</strong>, recibimos tu equipo y abrimos la orden <strong>${escapeHtml(params.orderNumber)}</strong>.`) +
-      (params.equipment ? tabla(filaDato('Equipo recibido', params.equipment) + filaDato('N.º de orden', params.orderNumber)) : '') +
-      parrafo('Puedes consultar el avance en cualquier momento con este enlace personal:') +
+      parrafo(
+        `Hola <strong>${escapeHtml(params.customerName)}</strong>, recibimos tu equipo y abrimos la orden <strong>${escapeHtml(params.orderNumber)}</strong>.`,
+      ) +
+      (params.equipment
+        ? tabla(
+            filaDato('Equipo recibido', params.equipment) +
+              filaDato('N.º de orden', params.orderNumber),
+          )
+        : '') +
+      parrafo(
+        'Puedes consultar el avance en cualquier momento con este enlace personal:',
+      ) +
       boton(params.trackingUrl, 'Consultar mi orden') +
-      parrafo(`Guarda tu número de orden <strong>${escapeHtml(params.orderNumber)}</strong>: lo necesitarás para reclamar el equipo.`);
+      parrafo(
+        `Guarda tu número de orden <strong>${escapeHtml(params.orderNumber)}</strong>: lo necesitarás para reclamar el equipo.`,
+      );
 
     return {
       subject: `Orden ${params.orderNumber} registrada — sigue tu reparación`,
@@ -291,7 +320,8 @@ export const plantillas = {
         preheader: `Orden ${params.orderNumber} — consulta el avance cuando quieras`,
         companyName: params.companyName,
         body,
-        footerNote: 'Si el enlace no funciona, consulta con tu número de orden en nuestra página de seguimiento.',
+        footerNote:
+          'Si el enlace no funciona, consulta con tu número de orden en nuestra página de seguimiento.',
       }),
       text: `Hola ${params.customerName}. Tu orden ${params.orderNumber} quedó registrada. Consulta el avance en: ${params.trackingUrl}`,
     };
@@ -329,7 +359,9 @@ export const plantillas = {
     dashboardUrl?: string;
   }): { subject: string; html: string; text: string } {
     const body =
-      parrafo(`Resumen de actividad — <strong>${escapeHtml(params.periodLabel)}</strong>`) +
+      parrafo(
+        `Resumen de actividad — <strong>${escapeHtml(params.periodLabel)}</strong>`,
+      ) +
       tabla(params.rows.map((r) => filaDato(r.label, r.value)).join('')) +
       (params.dashboardUrl ? boton(params.dashboardUrl, 'Abrir el panel') : '');
 

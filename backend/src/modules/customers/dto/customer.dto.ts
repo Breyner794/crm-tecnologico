@@ -18,7 +18,9 @@ const recortar = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
 
 const normalizarEmail = ({ value }: { value: unknown }) =>
-  typeof value === 'string' && value.trim() !== '' ? value.trim().toLowerCase() : undefined;
+  typeof value === 'string' && value.trim() !== ''
+    ? value.trim().toLowerCase()
+    : undefined;
 
 export class CreateCustomerDto {
   @ApiProperty({ example: 'María Gómez' })

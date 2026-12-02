@@ -86,7 +86,10 @@ export class CustomersController {
   @Delete(':id')
   @ApiOperation({ summary: 'Dar de baja al cliente (baja lógica)' })
   @Audit({ action: 'customer.deleted', entity: 'Customer', entityIdFrom: 'params' })
-  remove(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() actor: AuthenticatedUser) {
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
     return this.customers.remove(id, actor);
   }
 
@@ -94,7 +97,10 @@ export class CustomersController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Restaurar un cliente dado de baja' })
   @Audit({ action: 'customer.restored', entity: 'Customer', entityIdFrom: 'params' })
-  restore(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() actor: AuthenticatedUser) {
+  restore(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
     return this.customers.restore(id, actor);
   }
 }

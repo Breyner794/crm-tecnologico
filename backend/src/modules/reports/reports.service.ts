@@ -102,39 +102,38 @@ export class ReportsService {
       receivedAt: { gte: from, lte: to },
     };
 
-    const [recibidas, porEstado, porTipo, porPrioridad, entregadas] =
-      await Promise.all([
-        this.prisma.serviceOrder.count({ where: enRango }),
-        this.prisma.serviceOrder.groupBy({
-          by: ['status'],
-          where: enRango,
-          _count: { _all: true },
-          orderBy: { status: 'asc' },
-        }),
-        this.prisma.serviceOrder.groupBy({
-          by: ['serviceKind'],
-          where: enRango,
-          _count: { _all: true },
-          orderBy: { serviceKind: 'asc' },
-        }),
-        this.prisma.serviceOrder.groupBy({
-          by: ['priority'],
-          where: enRango,
-          _count: { _all: true },
-          orderBy: { priority: 'asc' },
-        }),
-        // El ingreso se cuenta por fecha de entrega, no de recepción:
-        // es cuando el dinero entra realmente.
-        this.prisma.serviceOrder.aggregate({
-          where: {
-            deletedAt: null,
-            status: OrderStatus.DELIVERED,
-            deliveredAt: { gte: from, lte: to },
-          },
-          _count: { _all: true },
-          _sum: { totalCost: true, laborCost: true, partsCost: true, discount: true },
-        }),
-      ]);
+    const [recibidas, porEstado, porTipo, porPrioridad, entregadas] = await Promise.all([
+      this.prisma.serviceOrder.count({ where: enRango }),
+      this.prisma.serviceOrder.groupBy({
+        by: ['status'],
+        where: enRango,
+        _count: { _all: true },
+        orderBy: { status: 'asc' },
+      }),
+      this.prisma.serviceOrder.groupBy({
+        by: ['serviceKind'],
+        where: enRango,
+        _count: { _all: true },
+        orderBy: { serviceKind: 'asc' },
+      }),
+      this.prisma.serviceOrder.groupBy({
+        by: ['priority'],
+        where: enRango,
+        _count: { _all: true },
+        orderBy: { priority: 'asc' },
+      }),
+      // El ingreso se cuenta por fecha de entrega, no de recepción:
+      // es cuando el dinero entra realmente.
+      this.prisma.serviceOrder.aggregate({
+        where: {
+          deletedAt: null,
+          status: OrderStatus.DELIVERED,
+          deliveredAt: { gte: from, lte: to },
+        },
+        _count: { _all: true },
+        _sum: { totalCost: true, laborCost: true, partsCost: true, discount: true },
+      }),
+    ]);
 
     // Costo real de los componentes instalados en las órdenes entregadas
     // del período: es lo que convierte el ingreso en utilidad.
@@ -161,7 +160,10 @@ export class ReportsService {
         serviceKind: t.serviceKind,
         count: t._count._all,
       })),
-      byPriority: porPrioridad.map((p) => ({ priority: p.priority, count: p._count._all })),
+      byPriority: porPrioridad.map((p) => ({
+        priority: p.priority,
+        count: p._count._all,
+      })),
       revenue: {
         total: this.money.toNumber(entregadas._sum.totalCost),
         labor: this.money.toNumber(entregadas._sum.laborCost),
@@ -175,11 +177,13 @@ export class ReportsService {
 
   /** Tiempo medio desde la recepción hasta la entrega. */
   private async getTurnaroundTimes(from: Date, to: Date) {
-    const resultado = await this.prisma.$queryRaw<Array<{
-      avgHours: string | null;
-      medianHours: string | null;
-      maxHours: string | null;
-    }>>`
+    const resultado = await this.prisma.$queryRaw<
+      Array<{
+        avgHours: string | null;
+        medianHours: string | null;
+        maxHours: string | null;
+      }>
+    >`
       SELECT
         AVG(EXTRACT(EPOCH FROM ("deliveredAt" - "receivedAt")) / 3600)::text  AS "avgHours",
         PERCENTILE_CONT(0.5) WITHIN GROUP (
@@ -239,13 +243,15 @@ export class ReportsService {
 
     // Desglose nuevo / segunda mano: se agrupa por línea, porque una
     // misma venta puede mezclar ambas condiciones.
-    const porCondicion = await this.prisma.$queryRaw<Array<{
-      condition: string;
-      lines: bigint;
-      units: bigint;
-      revenue: string;
-      cost: string;
-    }>>`
+    const porCondicion = await this.prisma.$queryRaw<
+      Array<{
+        condition: string;
+        lines: bigint;
+        units: bigint;
+        revenue: string;
+        cost: string;
+      }>
+    >`
       SELECT i.condition::text                                  AS condition,
              COUNT(*)                                           AS lines,
              COALESCE(SUM(i.quantity), 0)                       AS units,
@@ -260,13 +266,15 @@ export class ReportsService {
     `;
 
     // Artículos más vendidos del período.
-    const masVendidos = await this.prisma.$queryRaw<Array<{
-      sku: string | null;
-      description: string;
-      condition: string;
-      units: bigint;
-      revenue: string;
-    }>>`
+    const masVendidos = await this.prisma.$queryRaw<
+      Array<{
+        sku: string | null;
+        description: string;
+        condition: string;
+        units: bigint;
+        revenue: string;
+      }>
+    >`
       SELECT i.sku,
              i.description,
              i.condition::text                      AS condition,
@@ -364,16 +372,18 @@ export class ReportsService {
     });
 
     // --- Ventas: se acreditan al vendedor elegido en la venta ---
-    const ventasPorVendedor = await this.prisma.$queryRaw<Array<{
-      sellerId: string;
-      newUnits: bigint;
-      newRevenue: string;
-      usedUnits: bigint;
-      usedRevenue: string;
-      totalRevenue: string;
-      totalCost: string;
-      saleCount: bigint;
-    }>>`
+    const ventasPorVendedor = await this.prisma.$queryRaw<
+      Array<{
+        sellerId: string;
+        newUnits: bigint;
+        newRevenue: string;
+        usedUnits: bigint;
+        usedRevenue: string;
+        totalRevenue: string;
+        totalCost: string;
+        saleCount: bigint;
+      }>
+    >`
       SELECT s."sellerId",
              COALESCE(SUM(CASE WHEN i.condition = 'NEW'  THEN i.quantity    ELSE 0 END), 0)        AS "newUnits",
              COALESCE(SUM(CASE WHEN i.condition = 'NEW'  THEN i."lineTotal" ELSE 0 END), 0)::text  AS "newRevenue",
@@ -445,12 +455,7 @@ export class ReportsService {
     // Solo quien tuvo actividad o tiene trabajo abierto, para que la
     // tabla no se llene de ceros.
     return filas
-      .filter(
-        (f) =>
-          f.repairs.completed > 0 ||
-          f.sales.count > 0 ||
-          f.openOrders > 0,
-      )
+      .filter((f) => f.repairs.completed > 0 || f.sales.count > 0 || f.openOrders > 0)
       .sort((a, b) => b.totalRevenue - a.totalRevenue);
   }
 
@@ -467,12 +472,14 @@ export class ReportsService {
       orderBy: { type: 'asc' },
     });
 
-    const masMovidos = await this.prisma.$queryRaw<Array<{
-      sku: string;
-      name: string;
-      condition: string;
-      unitsOut: bigint;
-    }>>`
+    const masMovidos = await this.prisma.$queryRaw<
+      Array<{
+        sku: string;
+        name: string;
+        condition: string;
+        unitsOut: bigint;
+      }>
+    >`
       SELECT it.sku,
              it.name,
              it.condition::text            AS condition,
@@ -507,11 +514,13 @@ export class ReportsService {
 
   /** Ingresos por día del período, para la gráfica del panel. */
   async getRevenueTimeSeries(from: Date, to: Date) {
-    const filas = await this.prisma.$queryRaw<Array<{
-      day: Date;
-      repairRevenue: string;
-      salesRevenue: string;
-    }>>`
+    const filas = await this.prisma.$queryRaw<
+      Array<{
+        day: Date;
+        repairRevenue: string;
+        salesRevenue: string;
+      }>
+    >`
       WITH dias AS (
         SELECT generate_series(
           date_trunc('day', ${from}::timestamp),

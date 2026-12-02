@@ -117,7 +117,10 @@ export class AuditService {
         where,
         skip: query.skip,
         take: query.take,
-        orderBy: query.buildOrderBy(['createdAt', 'action', 'entity'] as const, 'createdAt'),
+        orderBy: query.buildOrderBy(
+          ['createdAt', 'action', 'entity'] as const,
+          'createdAt',
+        ),
         include: {
           actor: { select: { id: true, fullName: true, email: true, role: true } },
         },
@@ -133,7 +136,9 @@ export class AuditService {
     return this.prisma.auditLog.findMany({
       where: { entity, entityId },
       orderBy: { createdAt: 'desc' },
-      include: { actor: { select: { id: true, fullName: true, email: true, role: true } } },
+      include: {
+        actor: { select: { id: true, fullName: true, email: true, role: true } },
+      },
       take: 200,
     });
   }
@@ -190,7 +195,9 @@ export class AuditService {
 
       const limpio: Record<string, unknown> = {};
       for (const [clave, v] of Object.entries(value as Record<string, unknown>)) {
-        limpio[clave] = CAMPOS_SENSIBLES.has(clave) ? '[oculto]' : this.sanitize(v, depth + 1);
+        limpio[clave] = CAMPOS_SENSIBLES.has(clave)
+          ? '[oculto]'
+          : this.sanitize(v, depth + 1);
       }
       return limpio;
     }

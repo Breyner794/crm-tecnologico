@@ -347,7 +347,9 @@ export class SalesService {
         createdBy: { select: { id: true, fullName: true } },
         items: {
           include: {
-            inventoryItem: { select: { id: true, sku: true, name: true, stockQty: true } },
+            inventoryItem: {
+              select: { id: true, sku: true, name: true, stockQty: true },
+            },
           },
         },
         warranties: true,

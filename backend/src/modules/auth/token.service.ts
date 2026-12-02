@@ -172,7 +172,9 @@ export class TokenService {
     }
 
     const tokenHash = this.crypto.hashToken(refreshToken);
-    const almacenado = await this.prisma.refreshToken.findUnique({ where: { tokenHash } });
+    const almacenado = await this.prisma.refreshToken.findUnique({
+      where: { tokenHash },
+    });
 
     if (!almacenado) {
       throw new UnauthorizedException('La sesión no existe. Inicia sesión de nuevo.');

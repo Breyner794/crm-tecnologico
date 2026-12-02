@@ -61,10 +61,12 @@ export class PublicController {
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Get('seguimiento/consultar')
   @ApiOperation({
-    summary:
-      'Consultar una orden con el número y el teléfono o documento del titular',
+    summary: 'Consultar una orden con el número y el teléfono o documento del titular',
   })
-  trackByNumber(@Query('orden') orderNumber: string, @Query('dato') verification: string) {
+  trackByNumber(
+    @Query('orden') orderNumber: string,
+    @Query('dato') verification: string,
+  ) {
     return this.publicService.trackByOrderNumber(orderNumber ?? '', verification ?? '');
   }
 

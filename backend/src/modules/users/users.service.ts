@@ -87,7 +87,9 @@ export class UsersService {
     });
 
     // Envío del código de confirmación y aviso al administrador.
-    const completo = await this.prisma.user.findUniqueOrThrow({ where: { id: usuario.id } });
+    const completo = await this.prisma.user.findUniqueOrThrow({
+      where: { id: usuario.id },
+    });
     await this.auth.sendVerificationCode(completo);
 
     await this.mail.sendUserCreatedNotice({
@@ -182,8 +184,12 @@ export class UsersService {
   // ------------------------------------------------------------------
 
   async update(id: string, dto: UpdateUserDto, actor: { id: string; email: string }) {
-    const anterior = await this.prisma.user.findUnique({ where: { id }, select: SELECT_USUARIO });
-    if (!anterior || anterior.deletedAt) throw new NotFoundException('El usuario no existe');
+    const anterior = await this.prisma.user.findUnique({
+      where: { id },
+      select: SELECT_USUARIO,
+    });
+    if (!anterior || anterior.deletedAt)
+      throw new NotFoundException('El usuario no existe');
 
     // Un administrador no puede quitarse a sí mismo el rol ni
     // desactivarse: dejaría el sistema sin quien administre.
@@ -252,7 +258,8 @@ export class UsersService {
       select: { id: true, email: true, fullName: true, deletedAt: true },
     });
 
-    if (!usuario || usuario.deletedAt) throw new NotFoundException('El usuario no existe');
+    if (!usuario || usuario.deletedAt)
+      throw new NotFoundException('El usuario no existe');
 
     await this.prisma.user.update({
       where: { id },
@@ -313,7 +320,8 @@ export class UsersService {
   /** Reenvía el código de confirmación a un usuario pendiente. */
   async resendVerification(id: string) {
     const usuario = await this.prisma.user.findUnique({ where: { id } });
-    if (!usuario || usuario.deletedAt) throw new NotFoundException('El usuario no existe');
+    if (!usuario || usuario.deletedAt)
+      throw new NotFoundException('El usuario no existe');
 
     if (usuario.emailVerifiedAt) {
       throw new BadRequestException('Este usuario ya confirmó su correo');
@@ -344,7 +352,8 @@ export class UsersService {
       },
     });
 
-    if (!usuario || usuario.deletedAt) throw new NotFoundException('El usuario no existe');
+    if (!usuario || usuario.deletedAt)
+      throw new NotFoundException('El usuario no existe');
 
     if (id === actor.id) {
       throw new BadRequestException('No puedes eliminar tu propia cuenta');
@@ -395,10 +404,14 @@ export class UsersService {
   }
 
   async restore(id: string, actor: { id: string; email: string }) {
-    const usuario = await this.prisma.user.findUnique({ where: { id }, select: SELECT_USUARIO });
+    const usuario = await this.prisma.user.findUnique({
+      where: { id },
+      select: SELECT_USUARIO,
+    });
 
     if (!usuario) throw new NotFoundException('El usuario no existe');
-    if (!usuario.deletedAt) throw new BadRequestException('Esta cuenta no está eliminada');
+    if (!usuario.deletedAt)
+      throw new BadRequestException('Esta cuenta no está eliminada');
 
     const restaurado = await this.prisma.user.update({
       where: { id },

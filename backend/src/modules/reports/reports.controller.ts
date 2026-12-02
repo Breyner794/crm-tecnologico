@@ -94,8 +94,7 @@ export class ReportsController {
     const nombre = `reporte_${this.formatDate(desde)}_${this.formatDate(hasta)}.xlsx`;
 
     response.set({
-      'Content-Type':
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       'Content-Disposition': `attachment; filename="${nombre}"`,
     });
 

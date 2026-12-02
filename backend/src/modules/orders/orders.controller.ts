@@ -60,7 +60,10 @@ export class OrdersController {
   @ApiOperation({ summary: 'Estados, prioridades y transiciones permitidas' })
   catalogs() {
     return {
-      statuses: Object.entries(ETIQUETAS_ESTADO).map(([value, label]) => ({ value, label })),
+      statuses: Object.entries(ETIQUETAS_ESTADO).map(([value, label]) => ({
+        value,
+        label,
+      })),
       priorities: Object.entries(ETIQUETAS_PRIORIDAD).map(([value, label]) => ({
         value,
         label,
@@ -112,7 +115,10 @@ export class OrdersController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Detalle de la orden' })
-  findOne(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() actor: AuthenticatedUser) {
+  findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
     return this.orders.findOne(id, actor);
   }
 
@@ -124,7 +130,11 @@ export class OrdersController {
   @ApiOperation({
     summary: 'Registrar diagnóstico, solución y recomendaciones',
   })
-  @Audit({ action: 'order.technical_updated', entity: 'ServiceOrder', entityIdFrom: 'params' })
+  @Audit({
+    action: 'order.technical_updated',
+    entity: 'ServiceOrder',
+    entityIdFrom: 'params',
+  })
   updateTechnical(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateOrderTechnicalDto,
@@ -135,10 +145,13 @@ export class OrdersController {
 
   @Patch(':id/estado')
   @ApiOperation({
-    summary:
-      'Cambiar el estado. Completar exige responsable, diagnóstico y solución.',
+    summary: 'Cambiar el estado. Completar exige responsable, diagnóstico y solución.',
   })
-  @Audit({ action: 'order.status_changed', entity: 'ServiceOrder', entityIdFrom: 'params' })
+  @Audit({
+    action: 'order.status_changed',
+    entity: 'ServiceOrder',
+    entityIdFrom: 'params',
+  })
   changeStatus(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ChangeStatusDto,
@@ -199,7 +212,11 @@ export class OrdersController {
 
   @Post(':id/evidencias')
   @ApiOperation({ summary: 'Adjuntar evidencia del antes o el después' })
-  @Audit({ action: 'order.evidence_added', entity: 'ServiceOrder', entityIdFrom: 'params' })
+  @Audit({
+    action: 'order.evidence_added',
+    entity: 'ServiceOrder',
+    entityIdFrom: 'params',
+  })
   addEvidence(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CreateOrderEvidenceDto,
@@ -292,7 +309,10 @@ export class OrdersController {
   @AdminOnly()
   @ApiOperation({ summary: 'Archivar una orden ya cerrada' })
   @Audit({ action: 'order.deleted', entity: 'ServiceOrder', entityIdFrom: 'params' })
-  remove(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() actor: AuthenticatedUser) {
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
     return this.orders.remove(id, actor);
   }
 }

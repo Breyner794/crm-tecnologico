@@ -48,7 +48,9 @@ export class DocumentsService {
   //  Comprobante de recepción
   // ==================================================================
 
-  async buildIntakeReceipt(orderId: string): Promise<{ buffer: Buffer; fileName: string }> {
+  async buildIntakeReceipt(
+    orderId: string,
+  ): Promise<{ buffer: Buffer; fileName: string }> {
     const orden = await this.prisma.serviceOrder.findUnique({
       where: { id: orderId },
       include: {
@@ -114,8 +116,7 @@ export class DocumentsService {
       {
         widths: [0.45, 0.15, 0.4],
         align: ['left', 'center', 'left'],
-        emptyMessage:
-          'El cliente no entregó accesorios con el equipo.',
+        emptyMessage: 'El cliente no entregó accesorios con el equipo.',
       },
     );
 
@@ -176,7 +177,9 @@ export class DocumentsService {
   //  Orden de servicio para el cliente
   // ==================================================================
 
-  async buildOrderDocument(orderId: string): Promise<{ buffer: Buffer; fileName: string }> {
+  async buildOrderDocument(
+    orderId: string,
+  ): Promise<{ buffer: Buffer; fileName: string }> {
     const orden = await this.prisma.serviceOrder.findUnique({
       where: { id: orderId },
       include: {
@@ -210,11 +213,7 @@ export class DocumentsService {
       subject: 'Informe de servicio técnico',
     });
 
-    pdf.header(
-      'Orden de servicio',
-      orden.orderNumber,
-      ETIQUETAS_ESTADO[orden.status],
-    );
+    pdf.header('Orden de servicio', orden.orderNumber, ETIQUETAS_ESTADO[orden.status]);
 
     // --- Cliente y equipo ---
     pdf.section('Cliente y equipo').dataGrid([
@@ -299,7 +298,10 @@ export class DocumentsService {
     pdf.dataGrid(
       [
         ['Estado del pago', orden.isPaid ? 'Pagado' : 'Pendiente de pago'],
-        ['Forma de pago', orden.paymentMethod ? this.paymentLabel(orden.paymentMethod) : '—'],
+        [
+          'Forma de pago',
+          orden.paymentMethod ? this.paymentLabel(orden.paymentMethod) : '—',
+        ],
       ],
       2,
     );
@@ -313,9 +315,7 @@ export class DocumentsService {
         orden.warranties.map((w) => [
           w.code,
           w.itemName,
-          w.endsAt
-            ? `Hasta ${w.endsAt.toLocaleDateString('es')}`
-            : 'Sin cobertura',
+          w.endsAt ? `Hasta ${w.endsAt.toLocaleDateString('es')}` : 'Sin cobertura',
           this.warrantyLabel(w.status),
         ]),
         {
@@ -389,14 +389,20 @@ export class DocumentsService {
     pdf.header('Comprobante de venta', venta.saleNumber);
 
     pdf.section('Datos de la venta').dataGrid([
-      ['Cliente', venta.customer?.companyName ?? venta.customer?.fullName ?? venta.walkInName],
+      [
+        'Cliente',
+        venta.customer?.companyName ?? venta.customer?.fullName ?? venta.walkInName,
+      ],
       ['Código', venta.customer?.code],
       ['Documento', venta.customer?.documentId],
       ['Teléfono', venta.customer?.phone],
       ['Fecha', venta.soldAt.toLocaleString('es')],
       ['Atendido por', venta.seller?.fullName],
       ['Lista de precios', this.money.tierLabel(venta.priceTier)],
-      ['Forma de pago', venta.paymentMethod ? this.paymentLabel(venta.paymentMethod) : '—'],
+      [
+        'Forma de pago',
+        venta.paymentMethod ? this.paymentLabel(venta.paymentMethod) : '—',
+      ],
     ]);
 
     pdf.section('Artículos');
@@ -448,7 +454,9 @@ export class DocumentsService {
 
     // --- Garantías: qué queda cubierto y qué no ---
     const conGarantia = venta.items.filter((i) => i.hasWarranty && i.warrantyMonths > 0);
-    const sinGarantia = venta.items.filter((i) => !i.hasWarranty || i.warrantyMonths === 0);
+    const sinGarantia = venta.items.filter(
+      (i) => !i.hasWarranty || i.warrantyMonths === 0,
+    );
 
     pdf.section('Garantía de los artículos');
 
@@ -526,7 +534,12 @@ export class DocumentsService {
         continue;
       }
 
-      if (entrada && typeof entrada === 'object' && !Array.isArray(entrada) && 'name' in entrada) {
+      if (
+        entrada &&
+        typeof entrada === 'object' &&
+        !Array.isArray(entrada) &&
+        'name' in entrada
+      ) {
         const objeto = entrada as { name: unknown; quantity?: unknown; note?: unknown };
 
         normalizados.push({

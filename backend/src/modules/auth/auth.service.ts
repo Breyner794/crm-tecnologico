@@ -58,7 +58,10 @@ export class AuthService {
   //  Inicio de sesión
   // ==================================================================
 
-  async login(dto: LoginDto, ctx: RequestContext): Promise<TokenPair & { user: unknown }> {
+  async login(
+    dto: LoginDto,
+    ctx: RequestContext,
+  ): Promise<TokenPair & { user: unknown }> {
     const user = await this.prisma.user.findUnique({ where: { email: dto.email } });
 
     // Mismo mensaje y coste aproximado exista o no la cuenta: así no se
@@ -113,10 +116,10 @@ export class AuthService {
       throw new ForbiddenException(
         yaTieneCodigo
           ? 'Debes confirmar tu correo antes de iniciar sesión. Usa el código ' +
-            'que te enviamos; si no lo encuentras, pide uno nuevo desde la ' +
-            'pantalla de confirmación.'
+              'que te enviamos; si no lo encuentras, pide uno nuevo desde la ' +
+              'pantalla de confirmación.'
           : 'Debes confirmar tu correo antes de iniciar sesión. Te enviamos un ' +
-            'código nuevo a tu bandeja de entrada.',
+              'código nuevo a tu bandeja de entrada.',
       );
     }
 
@@ -193,7 +196,10 @@ export class AuthService {
     return this.tokens.rotate(refreshToken, ctx);
   }
 
-  async logout(refreshToken: string | undefined, userId?: string): Promise<{ message: string }> {
+  async logout(
+    refreshToken: string | undefined,
+    userId?: string,
+  ): Promise<{ message: string }> {
     if (refreshToken) await this.tokens.revoke(refreshToken);
 
     if (userId) {
@@ -234,7 +240,10 @@ export class AuthService {
   /** Genera y envía un código de confirmación. */
   async sendVerificationCode(user: User): Promise<void> {
     const code = await this.issueCode(user.id, VerificationPurpose.EMAIL_VERIFICATION);
-    await this.mail.sendEmailVerification({ email: user.email, name: user.fullName }, code);
+    await this.mail.sendEmailVerification(
+      { email: user.email, name: user.fullName },
+      code,
+    );
   }
 
   /**
@@ -255,7 +264,10 @@ export class AuthService {
     return respuesta;
   }
 
-  async confirmEmail(dto: ConfirmEmailDto, ctx: RequestContext): Promise<{ message: string }> {
+  async confirmEmail(
+    dto: ConfirmEmailDto,
+    ctx: RequestContext,
+  ): Promise<{ message: string }> {
     const user = await this.prisma.user.findUnique({ where: { email: dto.email } });
 
     if (!user || user.deletedAt) {
@@ -291,7 +303,10 @@ export class AuthService {
   //  Recuperación de contraseña
   // ==================================================================
 
-  async requestPasswordReset(email: string, ctx: RequestContext): Promise<{ message: string }> {
+  async requestPasswordReset(
+    email: string,
+    ctx: RequestContext,
+  ): Promise<{ message: string }> {
     const user = await this.prisma.user.findUnique({ where: { email } });
 
     // Respuesta uniforme: no se confirma si el correo existe.
@@ -336,7 +351,9 @@ export class AuthService {
     // Reutilizar la contraseña anterior deja la cuenta igual de expuesta
     // que antes del restablecimiento.
     if (await this.crypto.verifyPassword(user.passwordHash, dto.newPassword)) {
-      throw new BadRequestException('La contraseña nueva debe ser distinta de la anterior');
+      throw new BadRequestException(
+        'La contraseña nueva debe ser distinta de la anterior',
+      );
     }
 
     await this.prisma.user.update({

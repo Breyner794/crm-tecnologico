@@ -90,8 +90,7 @@ export class EquipmentService {
       action: 'equipment.created',
       entity: 'Equipment',
       entityId: equipo.id,
-      summary:
-        `Se registró ${this.describe(equipo)} para ${cliente.fullName} (${cliente.code})`,
+      summary: `Se registró ${this.describe(equipo)} para ${cliente.fullName} (${cliente.code})`,
       after: equipo,
       actorId: actor.id,
       actorEmail: actor.email,
@@ -230,7 +229,9 @@ export class EquipmentService {
     });
 
     if (!equipo) {
-      throw new NotFoundException(`No hay ningún equipo registrado con la serie ${serial}`);
+      throw new NotFoundException(
+        `No hay ningún equipo registrado con la serie ${serial}`,
+      );
     }
 
     return equipo;
@@ -240,10 +241,15 @@ export class EquipmentService {
   //  Modificación
   // ------------------------------------------------------------------
 
-  async update(id: string, dto: UpdateEquipmentDto, actor: { id: string; email: string }) {
+  async update(
+    id: string,
+    dto: UpdateEquipmentDto,
+    actor: { id: string; email: string },
+  ) {
     const anterior = await this.prisma.equipment.findUnique({ where: { id } });
 
-    if (!anterior || anterior.deletedAt) throw new NotFoundException('El equipo no existe');
+    if (!anterior || anterior.deletedAt)
+      throw new NotFoundException('El equipo no existe');
 
     if (dto.serialNumber && dto.serialNumber !== anterior.serialNumber) {
       const duplicado = await this.prisma.equipment.findFirst({
@@ -298,7 +304,11 @@ export class EquipmentService {
    * perteneciendo al cliente que las encargó, porque son el registro de
    * un trabajo hecho y facturado a esa persona.
    */
-  async transfer(id: string, dto: TransferEquipmentDto, actor: { id: string; email: string }) {
+  async transfer(
+    id: string,
+    dto: TransferEquipmentDto,
+    actor: { id: string; email: string },
+  ) {
     const equipo = await this.prisma.equipment.findUnique({
       where: { id },
       include: { customer: { select: { id: true, code: true, fullName: true } } },

@@ -232,7 +232,14 @@ export class OrdersService {
         skip: query.skip,
         take: query.take,
         orderBy: query.buildOrderBy(
-          ['receivedAt', 'promisedAt', 'orderNumber', 'priority', 'status', 'updatedAt'] as const,
+          [
+            'receivedAt',
+            'promisedAt',
+            'orderNumber',
+            'priority',
+            'status',
+            'updatedAt',
+          ] as const,
           'receivedAt',
         ),
         include: {
@@ -240,7 +247,13 @@ export class OrdersService {
             select: { id: true, code: true, fullName: true, phone: true, type: true },
           },
           equipment: {
-            select: { id: true, type: true, brand: true, model: true, serialNumber: true },
+            select: {
+              id: true,
+              type: true,
+              brand: true,
+              model: true,
+              serialNumber: true,
+            },
           },
           assignedTo: { select: { id: true, fullName: true } },
           _count: { select: { parts: true, notes: true, evidences: true } },
@@ -278,7 +291,9 @@ export class OrdersService {
           orderBy: { createdAt: 'asc' },
           include: {
             addedBy: { select: { id: true, fullName: true } },
-            inventoryItem: { select: { id: true, sku: true, name: true, stockQty: true } },
+            inventoryItem: {
+              select: { id: true, sku: true, name: true, stockQty: true },
+            },
           },
         },
         statusHistory: {
@@ -314,8 +329,8 @@ export class OrdersService {
       status: { notIn: ESTADOS_CERRADOS },
     };
 
-    const [porEstado, sinAsignar, mias, vencidas, listasParaEntregar] =
-      await Promise.all([
+    const [porEstado, sinAsignar, mias, vencidas, listasParaEntregar] = await Promise.all(
+      [
         this.prisma.serviceOrder.groupBy({
           by: ['status'],
           where: { deletedAt: null },
@@ -323,14 +338,17 @@ export class OrdersService {
           orderBy: { status: 'asc' },
         }),
         this.prisma.serviceOrder.count({ where: { ...abiertas, assignedToId: null } }),
-        this.prisma.serviceOrder.count({ where: { ...abiertas, assignedToId: actor.id } }),
+        this.prisma.serviceOrder.count({
+          where: { ...abiertas, assignedToId: actor.id },
+        }),
         this.prisma.serviceOrder.count({
           where: { ...abiertas, promisedAt: { lt: new Date() } },
         }),
         this.prisma.serviceOrder.count({
           where: { deletedAt: null, status: OrderStatus.COMPLETED },
         }),
-      ]);
+      ],
+    );
 
     return {
       byStatus: porEstado.map((e) => ({
@@ -434,8 +452,10 @@ export class OrdersService {
         serviceKind: dto.serviceKind,
         priority: dto.priority,
         serviceWarrantyDays: dto.serviceWarrantyDays,
-        laborCost: dto.laborCost !== undefined ? new Prisma.Decimal(dto.laborCost) : undefined,
-        discount: dto.discount !== undefined ? new Prisma.Decimal(dto.discount) : undefined,
+        laborCost:
+          dto.laborCost !== undefined ? new Prisma.Decimal(dto.laborCost) : undefined,
+        discount:
+          dto.discount !== undefined ? new Prisma.Decimal(dto.discount) : undefined,
         isPaid: dto.isPaid,
         paymentMethod: dto.paymentMethod,
         // Cadena vacía = el cliente retira la clave; se borra en vez de cifrar "".
@@ -569,7 +589,8 @@ export class OrdersService {
       entityId: id,
       summary:
         `Orden ${orden.orderNumber}: ${ETIQUETAS_ESTADO[orden.status]} → ` +
-        `${ETIQUETAS_ESTADO[dto.status]}` + (dto.note ? `. ${dto.note}` : ''),
+        `${ETIQUETAS_ESTADO[dto.status]}` +
+        (dto.note ? `. ${dto.note}` : ''),
       before: { status: orden.status },
       after: { status: dto.status },
       actorId: actor.id,
@@ -714,7 +735,11 @@ export class OrdersService {
 
     // Segunda comprobación de la regla: ni por esta vía se cierra una
     // orden sin responsable.
-    this.assertHasResponsible(OrderStatus.DELIVERED, orden.assignedToId, orden.orderNumber);
+    this.assertHasResponsible(
+      OrderStatus.DELIVERED,
+      orden.assignedToId,
+      orden.orderNumber,
+    );
 
     await this.prisma.$transaction(async (tx) => {
       await tx.serviceOrder.update({
@@ -734,8 +759,7 @@ export class OrdersService {
           orderId: id,
           fromStatus: orden.status,
           toStatus: OrderStatus.DELIVERED,
-          note:
-            `Entregado a ${dto.deliveredToName}` + (dto.note ? `. ${dto.note}` : ''),
+          note: `Entregado a ${dto.deliveredToName}` + (dto.note ? `. ${dto.note}` : ''),
           changedById: actor.id,
         },
       });
@@ -773,7 +797,9 @@ export class OrdersService {
       where: { id },
       include: {
         customer: { select: { fullName: true } },
-        parts: { select: { id: true, inventoryItemId: true, quantity: true, description: true } },
+        parts: {
+          select: { id: true, inventoryItemId: true, quantity: true, description: true },
+        },
       },
     });
 
@@ -1275,7 +1301,10 @@ export class OrdersService {
     );
 
     const total = this.money.round(
-      Prisma.Decimal.max(partsCost.add(orden.laborCost).sub(orden.discount), new Prisma.Decimal(0)),
+      Prisma.Decimal.max(
+        partsCost.add(orden.laborCost).sub(orden.discount),
+        new Prisma.Decimal(0),
+      ),
     );
 
     await this.prisma.serviceOrder.update({
@@ -1452,15 +1481,21 @@ export class OrdersService {
         equipment: true;
         assignedTo: { select: { id: true; fullName: true; email: true; role: true } };
         createdBy: { select: { id: true; fullName: true } };
-        notes: { include: { author: { select: { id: true; fullName: true; role: true } } } };
+        notes: {
+          include: { author: { select: { id: true; fullName: true; role: true } } };
+        };
         evidences: { include: { uploadedBy: { select: { id: true; fullName: true } } } };
         parts: {
           include: {
             addedBy: { select: { id: true; fullName: true } };
-            inventoryItem: { select: { id: true; sku: true; name: true; stockQty: true } };
+            inventoryItem: {
+              select: { id: true; sku: true; name: true; stockQty: true };
+            };
           };
         };
-        statusHistory: { include: { changedBy: { select: { id: true; fullName: true } } } };
+        statusHistory: {
+          include: { changedBy: { select: { id: true; fullName: true } } };
+        };
         warranties: true;
       };
     }>,

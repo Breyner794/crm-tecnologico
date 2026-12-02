@@ -68,7 +68,12 @@ export class InventoryService {
     }
 
     const categoria = await this.prisma.inventoryCategory.create({
-      data: { name: dto.name, slug, description: dto.description, parentId: dto.parentId },
+      data: {
+        name: dto.name,
+        slug,
+        description: dto.description,
+        parentId: dto.parentId,
+      },
     });
 
     await this.audit.record({
@@ -93,14 +98,20 @@ export class InventoryService {
     });
   }
 
-  async updateCategory(id: string, dto: UpdateCategoryDto, actor: { id: string; email: string }) {
+  async updateCategory(
+    id: string,
+    dto: UpdateCategoryDto,
+    actor: { id: string; email: string },
+  ) {
     const categoria = await this.prisma.inventoryCategory.findUnique({ where: { id } });
     if (!categoria) throw new NotFoundException('La categoría no existe');
 
     // Una categoría no puede ser su propio padre ni descender de sí misma.
     if (dto.parentId) {
       if (dto.parentId === id) {
-        throw new BadRequestException('Una categoría no puede ser su propia categoría padre');
+        throw new BadRequestException(
+          'Una categoría no puede ser su propia categoría padre',
+        );
       }
       await this.assertNoCycle(id, dto.parentId);
     }
@@ -252,7 +263,10 @@ export class InventoryService {
     return articulo;
   }
 
-  async findItems(query: QueryInventoryDto, role: UserRole): Promise<PaginatedResult<unknown>> {
+  async findItems(
+    query: QueryInventoryDto,
+    role: UserRole,
+  ): Promise<PaginatedResult<unknown>> {
     const where: Prisma.InventoryItemWhereInput = { deletedAt: null };
 
     if (!query.includeInactive) where.isActive = true;
@@ -318,7 +332,8 @@ export class InventoryService {
       },
     });
 
-    if (!articulo || articulo.deletedAt) throw new NotFoundException('El artículo no existe');
+    if (!articulo || articulo.deletedAt)
+      throw new NotFoundException('El artículo no existe');
 
     return {
       ...this.presentItem(articulo, role),
@@ -357,9 +372,14 @@ export class InventoryService {
     return items.map((i) => this.presentItem(i, role));
   }
 
-  async updateItem(id: string, dto: UpdateInventoryItemDto, actor: { id: string; email: string }) {
+  async updateItem(
+    id: string,
+    dto: UpdateInventoryItemDto,
+    actor: { id: string; email: string },
+  ) {
     const anterior = await this.prisma.inventoryItem.findUnique({ where: { id } });
-    if (!anterior || anterior.deletedAt) throw new NotFoundException('El artículo no existe');
+    if (!anterior || anterior.deletedAt)
+      throw new NotFoundException('El artículo no existe');
 
     // Se valida la coherencia sobre el resultado final, mezclando lo que
     // llega con lo que ya estaba.
@@ -385,7 +405,8 @@ export class InventoryService {
         barcode: dto.barcode,
         unit: dto.unit,
         trackSerial: dto.trackSerial,
-        costPrice: dto.costPrice !== undefined ? new Prisma.Decimal(dto.costPrice) : undefined,
+        costPrice:
+          dto.costPrice !== undefined ? new Prisma.Decimal(dto.costPrice) : undefined,
         priceDistributor:
           dto.priceDistributor !== undefined
             ? new Prisma.Decimal(dto.priceDistributor)
@@ -395,7 +416,9 @@ export class InventoryService {
             ? new Prisma.Decimal(dto.priceDistributorMin)
             : undefined,
         priceEndUser:
-          dto.priceEndUser !== undefined ? new Prisma.Decimal(dto.priceEndUser) : undefined,
+          dto.priceEndUser !== undefined
+            ? new Prisma.Decimal(dto.priceEndUser)
+            : undefined,
         priceEndUserMin:
           dto.priceEndUserMin !== undefined
             ? new Prisma.Decimal(dto.priceEndUserMin)
@@ -496,7 +519,8 @@ export class InventoryService {
       select: { id: true, sku: true, name: true, stockQty: true, deletedAt: true },
     });
 
-    if (!articulo || articulo.deletedAt) throw new NotFoundException('El artículo no existe');
+    if (!articulo || articulo.deletedAt)
+      throw new NotFoundException('El artículo no existe');
 
     if (articulo.stockQty > 0) {
       throw new ConflictException(
@@ -573,7 +597,8 @@ export class InventoryService {
           type: dto.type,
           quantity: dto.quantity,
           balanceAfter: nuevoSaldo,
-          unitCost: dto.unitCost !== undefined ? new Prisma.Decimal(dto.unitCost) : undefined,
+          unitCost:
+            dto.unitCost !== undefined ? new Prisma.Decimal(dto.unitCost) : undefined,
           reference: dto.reference,
           note: dto.note,
           serialNumbers: dto.serialNumbers as Prisma.InputJsonValue | undefined,
@@ -632,7 +657,9 @@ export class InventoryService {
         take: query.take,
         orderBy: { createdAt: query.sortOrder },
         include: {
-          item: { select: { id: true, sku: true, name: true, condition: true, unit: true } },
+          item: {
+            select: { id: true, sku: true, name: true, condition: true, unit: true },
+          },
           user: { select: { id: true, fullName: true } },
           order: { select: { id: true, orderNumber: true } },
           sale: { select: { id: true, saleNumber: true } },
@@ -664,13 +691,15 @@ export class InventoryService {
       // Nota sobre nombres: las tablas van en snake_case (`@@map`) pero
       // las columnas conservan el camelCase del modelo, así que hay que
       // entrecomillarlas. Lo mismo aplica al resto del SQL del proyecto.
-      this.prisma.$queryRaw<Array<{
-        id: string;
-        sku: string;
-        name: string;
-        stockQty: number;
-        reorderLevel: number;
-      }>>`
+      this.prisma.$queryRaw<
+        Array<{
+          id: string;
+          sku: string;
+          name: string;
+          stockQty: number;
+          reorderLevel: number;
+        }>
+      >`
         SELECT id, sku, name, "stockQty", "reorderLevel"
         FROM inventory_items
         WHERE "deletedAt" IS NULL
@@ -692,11 +721,13 @@ export class InventoryService {
 
     // El valor del inventario multiplica costo por existencia línea a
     // línea; no se puede resolver con un `_sum` de Prisma.
-    const valores = await this.prisma.$queryRaw<Array<{
-      condition: string;
-      costValue: string;
-      retailValue: string;
-    }>>`
+    const valores = await this.prisma.$queryRaw<
+      Array<{
+        condition: string;
+        costValue: string;
+        retailValue: string;
+      }>
+    >`
       SELECT condition::text                                        AS condition,
              COALESCE(SUM("costPrice" * "stockQty"), 0)::text        AS "costValue",
              COALESCE(SUM("priceEndUser" * "stockQty"), 0)::text     AS "retailValue"
@@ -827,11 +858,16 @@ export class InventoryService {
     }
 
     if (problemas.length > 0) {
-      throw new BadRequestException(`Los precios no son coherentes: ${problemas.join('; ')}.`);
+      throw new BadRequestException(
+        `Los precios no son coherentes: ${problemas.join('; ')}.`,
+      );
     }
   }
 
-  private describePriceChange(antes: InventoryItem, despues: InventoryItem): string | null {
+  private describePriceChange(
+    antes: InventoryItem,
+    despues: InventoryItem,
+  ): string | null {
     const campos: Array<[keyof InventoryItem, string]> = [
       ['costPrice', 'costo'],
       ['priceDistributor', 'venta a distribuidor'],
@@ -852,9 +888,7 @@ export class InventoryService {
         return `${etiqueta} ${a.toFixed(2)} → ${b.toFixed(2)}`;
       });
 
-    return cambios.length
-      ? `Precios de ${despues.sku}: ${cambios.join(', ')}`
-      : null;
+    return cambios.length ? `Precios de ${despues.sku}: ${cambios.join(', ')}` : null;
   }
 
   /** Impide que una categoría termine siendo descendiente de sí misma. */
@@ -864,9 +898,7 @@ export class InventoryService {
 
     while (actual) {
       if (visitados.has(actual)) {
-        throw new BadRequestException(
-          'Esa jerarquía crearía un ciclo entre categorías',
-        );
+        throw new BadRequestException('Esa jerarquía crearía un ciclo entre categorías');
       }
       visitados.add(actual);
 

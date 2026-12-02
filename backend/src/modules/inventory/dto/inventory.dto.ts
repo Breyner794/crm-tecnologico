@@ -159,7 +159,10 @@ export class CreateInventoryItemDto {
 
   @ApiProperty({ description: 'Costo de adquisición' })
   @Type(() => Number)
-  @IsNumber({ maxDecimalPlaces: 2 }, { message: 'El costo debe ser un número con 2 decimales' })
+  @IsNumber(
+    { maxDecimalPlaces: 2 },
+    { message: 'El costo debe ser un número con 2 decimales' },
+  )
   @Min(0, { message: 'El costo no puede ser negativo' })
   costPrice: number;
 
@@ -466,7 +469,9 @@ export class CreateStockMovementDto {
   @MaxLength(500)
   note?: string;
 
-  @ApiPropertyOptional({ description: 'Series involucradas, si el artículo las controla' })
+  @ApiPropertyOptional({
+    description: 'Series involucradas, si el artículo las controla',
+  })
   @IsOptional()
   @IsArray()
   @IsString({ each: true })
@@ -478,7 +483,10 @@ export class CreateStockMovementDto {
 // ---------------------------------------------------------------------
 
 export class QueryInventoryDto extends PaginationDto {
-  @ApiPropertyOptional({ enum: ItemCondition, description: 'Nuevo, usado, reacondicionado…' })
+  @ApiPropertyOptional({
+    enum: ItemCondition,
+    description: 'Nuevo, usado, reacondicionado…',
+  })
   @IsOptional()
   @IsEnum(ItemCondition)
   condition?: ItemCondition;

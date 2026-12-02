@@ -85,7 +85,10 @@ export class PdfBuilder {
       .fontSize(16)
       .fillColor(COLORES.texto)
       .font('Helvetica-Bold')
-      .text(titulo.toUpperCase(), MARGEN, inicioY, { width: this.anchoUtil, align: 'right' });
+      .text(titulo.toUpperCase(), MARGEN, inicioY, {
+        width: this.anchoUtil,
+        align: 'right',
+      });
 
     this.doc
       .fontSize(11)
@@ -105,10 +108,10 @@ export class PdfBuilder {
       .fontSize(8.5)
       .font('Helvetica')
       .fillColor(COLORES.suave)
-      .text(
-        `Emitido el ${new Date().toLocaleString('es')}`,
-        { width: this.anchoUtil, align: 'right' },
-      );
+      .text(`Emitido el ${new Date().toLocaleString('es')}`, {
+        width: this.anchoUtil,
+        align: 'right',
+      });
 
     this.doc.moveDown(0.8);
     return this.divider();
@@ -231,10 +234,14 @@ export class PdfBuilder {
 
     const padding = 9;
     const alto =
-      this.doc.fontSize(8).font('Helvetica').heightOfString(texto, {
-        width: this.anchoUtil - padding * 2,
-        lineGap: 1.5,
-      }) + padding * 2;
+      this.doc
+        .fontSize(8)
+        .font('Helvetica')
+        .heightOfString(texto, {
+          width: this.anchoUtil - padding * 2,
+          lineGap: 1.5,
+        }) +
+      padding * 2;
 
     this.doc
       .roundedRect(MARGEN, this.doc.y, this.anchoUtil, alto, 4)
@@ -280,8 +287,7 @@ export class PdfBuilder {
       return this;
     }
 
-    const pesos =
-      opciones?.widths ?? encabezados.map(() => 1 / encabezados.length);
+    const pesos = opciones?.widths ?? encabezados.map(() => 1 / encabezados.length);
     const anchos = pesos.map((p) => this.anchoUtil * p);
     const alineaciones = opciones?.align ?? encabezados.map(() => 'left' as const);
 
@@ -313,9 +319,12 @@ export class PdfBuilder {
       const altoNecesario =
         Math.max(
           ...fila.map((celda, i) =>
-            this.doc.fontSize(9).font('Helvetica').heightOfString(String(celda), {
-              width: anchos[i] - 10,
-            }),
+            this.doc
+              .fontSize(9)
+              .font('Helvetica')
+              .heightOfString(String(celda), {
+                width: anchos[i] - 10,
+              }),
           ),
         ) + 10;
 
@@ -349,10 +358,7 @@ export class PdfBuilder {
   }
 
   /** Bloque de totales alineado a la derecha. */
-  totals(
-    filas: Array<[string, string]>,
-    opciones?: { destacarUltima?: boolean },
-  ): this {
+  totals(filas: Array<[string, string]>, opciones?: { destacarUltima?: boolean }): this {
     this.ensureSpace(filas.length * 16 + 20);
 
     const anchoBloque = 230;
@@ -421,7 +427,10 @@ export class PdfBuilder {
         .fontSize(8)
         .font('Helvetica')
         .fillColor(COLORES.suave)
-        .text(etiqueta, inicioLinea, y + 5, { width: finLinea - inicioLinea, align: 'center' });
+        .text(etiqueta, inicioLinea, y + 5, {
+          width: finLinea - inicioLinea,
+          align: 'center',
+        });
     });
 
     this.doc.y = y + 26;
@@ -441,12 +450,10 @@ export class PdfBuilder {
         .fontSize(7.5)
         .font('Helvetica')
         .fillColor(COLORES.suave)
-        .text(
-          texto ?? this.empresa.name,
-          MARGEN,
-          y,
-          { width: this.anchoUtil * 0.7, align: 'left' },
-        );
+        .text(texto ?? this.empresa.name, MARGEN, y, {
+          width: this.anchoUtil * 0.7,
+          align: 'left',
+        });
 
       this.doc.text(
         `Página ${i - rango.start + 1} de ${rango.count}`,

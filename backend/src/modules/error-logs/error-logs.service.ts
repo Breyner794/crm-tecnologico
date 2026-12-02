@@ -129,9 +129,10 @@ export class ErrorLogsService {
       module,
       message,
       stack: error instanceof Error ? error.stack : undefined,
-      code: error && typeof error === 'object' && 'code' in error
-        ? String((error as { code: unknown }).code)
-        : undefined,
+      code:
+        error && typeof error === 'object' && 'code' in error
+          ? String((error as { code: unknown }).code)
+          : undefined,
     });
   }
 
@@ -185,7 +186,9 @@ export class ErrorLogsService {
   async findOne(id: string) {
     const registro = await this.prisma.errorLog.findUnique({
       where: { id },
-      include: { user: { select: { id: true, fullName: true, email: true, role: true } } },
+      include: {
+        user: { select: { id: true, fullName: true, email: true, role: true } },
+      },
     });
 
     if (!registro) throw new NotFoundException('El registro de error no existe');
@@ -212,37 +215,36 @@ export class ErrorLogsService {
     desde.setDate(desde.getDate() - days);
 
     // Lecturas independientes para el panel: en paralelo, sin transacción.
-    const [porNivel, porModulo, sinResolver, criticosRecientes] =
-      await Promise.all([
-        this.prisma.errorLog.groupBy({
-          by: ['level'],
-          where: { createdAt: { gte: desde } },
-          _count: { _all: true },
-          _sum: { occurrences: true },
-          orderBy: { level: 'asc' },
-        }),
-        this.prisma.errorLog.groupBy({
-          by: ['module'],
-          where: { createdAt: { gte: desde } },
-          _count: { _all: true },
-          _sum: { occurrences: true },
-          orderBy: { module: 'asc' },
-        }),
-        this.prisma.errorLog.count({ where: { resolvedAt: null } }),
-        this.prisma.errorLog.findMany({
-          where: { level: LogLevel.CRITICAL, resolvedAt: null },
-          orderBy: { lastSeenAt: 'desc' },
-          take: 10,
-          select: {
-            id: true,
-            module: true,
-            message: true,
-            occurrences: true,
-            lastSeenAt: true,
-            userEmail: true,
-          },
-        }),
-      ]);
+    const [porNivel, porModulo, sinResolver, criticosRecientes] = await Promise.all([
+      this.prisma.errorLog.groupBy({
+        by: ['level'],
+        where: { createdAt: { gte: desde } },
+        _count: { _all: true },
+        _sum: { occurrences: true },
+        orderBy: { level: 'asc' },
+      }),
+      this.prisma.errorLog.groupBy({
+        by: ['module'],
+        where: { createdAt: { gte: desde } },
+        _count: { _all: true },
+        _sum: { occurrences: true },
+        orderBy: { module: 'asc' },
+      }),
+      this.prisma.errorLog.count({ where: { resolvedAt: null } }),
+      this.prisma.errorLog.findMany({
+        where: { level: LogLevel.CRITICAL, resolvedAt: null },
+        orderBy: { lastSeenAt: 'desc' },
+        take: 10,
+        select: {
+          id: true,
+          module: true,
+          message: true,
+          occurrences: true,
+          lastSeenAt: true,
+          userEmail: true,
+        },
+      }),
+    ]);
 
     return {
       periodDays: days,

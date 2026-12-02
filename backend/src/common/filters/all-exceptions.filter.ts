@@ -109,7 +109,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
         return {
           status,
-          message: lista ? 'Hay datos inválidos en la solicitud' : String(raw ?? exception.message),
+          message: lista
+            ? 'Hay datos inválidos en la solicitud'
+            : String(raw ?? exception.message),
           errors: lista,
           errorName: String(obj.error ?? exception.name),
           isExpected: true,
@@ -162,7 +164,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
     // --- Cualquier otra cosa ---
     return {
       status: HttpStatus.INTERNAL_SERVER_ERROR,
-      message: exception instanceof Error ? exception.message : 'Error interno no identificado',
+      message:
+        exception instanceof Error ? exception.message : 'Error interno no identificado',
       errorName: exception instanceof Error ? exception.name : 'UnknownError',
       isExpected: false,
     };

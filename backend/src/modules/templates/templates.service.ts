@@ -247,8 +247,18 @@ export class TemplatesService implements OnModuleInit {
       entity: 'DocumentTemplate',
       entityId: plantilla.id,
       summary: `Se editó la plantilla "${plantilla.name}" (${plantilla.key})`,
-      before: { subject: anterior.subject, body: anterior.body, footerNote: anterior.footerNote, isActive: anterior.isActive },
-      after: { subject: plantilla.subject, body: plantilla.body, footerNote: plantilla.footerNote, isActive: plantilla.isActive },
+      before: {
+        subject: anterior.subject,
+        body: anterior.body,
+        footerNote: anterior.footerNote,
+        isActive: anterior.isActive,
+      },
+      after: {
+        subject: plantilla.subject,
+        body: plantilla.body,
+        footerNote: plantilla.footerNote,
+        isActive: plantilla.isActive,
+      },
       actorId: actor.id,
       actorEmail: actor.email,
       actorRole: actor.role,
@@ -350,16 +360,19 @@ export class TemplatesService implements OnModuleInit {
     const sustituir = (texto: string | null): string | undefined => {
       if (!texto) return undefined;
 
-      return texto.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, (_coincidencia, marcador: string) => {
-        const valor = datos[marcador];
+      return texto.replace(
+        /\{\{\s*([\w.-]+)\s*\}\}/g,
+        (_coincidencia, marcador: string) => {
+          const valor = datos[marcador];
 
-        if (valor === undefined || valor === null || valor === '') {
-          faltantes.add(marcador);
-          return '';
-        }
+          if (valor === undefined || valor === null || valor === '') {
+            faltantes.add(marcador);
+            return '';
+          }
 
-        return String(valor);
-      });
+          return String(valor);
+        },
+      );
     };
 
     const resultado: TextoRenderizado = {
@@ -519,7 +532,9 @@ export class TemplatesService implements OnModuleInit {
       'cliente.telefono': orden.customer.phone,
       'cliente.correo': orden.customer.email ?? '',
       'cliente.ciudad': orden.customer.city ?? '',
-      'equipo.tipo': orden.equipment ? ETIQUETAS_EQUIPO[orden.equipment.type] ?? orden.equipment.type : '',
+      'equipo.tipo': orden.equipment
+        ? (ETIQUETAS_EQUIPO[orden.equipment.type] ?? orden.equipment.type)
+        : '',
       'equipo.marca': orden.equipment?.brand ?? '',
       'equipo.modelo': orden.equipment?.model ?? '',
       'equipo.serie': orden.equipment?.serialNumber ?? '',
@@ -527,7 +542,8 @@ export class TemplatesService implements OnModuleInit {
       'orden.numero': orden.orderNumber,
       'orden.estado': ETIQUETAS_ESTADO[orden.status],
       'orden.prioridad': ETIQUETAS_PRIORIDAD[orden.priority] ?? orden.priority,
-      'orden.tipoServicio': ETIQUETAS_TIPO_SERVICIO[orden.serviceKind] ?? orden.serviceKind,
+      'orden.tipoServicio':
+        ETIQUETAS_TIPO_SERVICIO[orden.serviceKind] ?? orden.serviceKind,
       'orden.problema': orden.reportedProblem,
       'orden.diagnostico': orden.diagnosis ?? '',
       'orden.solucion': orden.solution ?? '',
@@ -579,7 +595,7 @@ export class TemplatesService implements OnModuleInit {
       'venta.total': venta.total.toFixed(2),
       'venta.moneda': venta.currency,
       'venta.metodoPago': venta.paymentMethod
-        ? ETIQUETAS_PAGO[venta.paymentMethod] ?? venta.paymentMethod
+        ? (ETIQUETAS_PAGO[venta.paymentMethod] ?? venta.paymentMethod)
         : '',
     };
   }

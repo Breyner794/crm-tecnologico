@@ -1,10 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  ItemCondition,
-  PaymentMethod,
-  PriceTier,
-  SaleStatus,
-} from '@prisma/client';
+import { ItemCondition, PaymentMethod, PriceTier, SaleStatus } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMinSize,

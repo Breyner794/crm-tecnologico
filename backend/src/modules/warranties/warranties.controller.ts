@@ -14,7 +14,11 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AdminOnly, Audit, CurrentUser } from '../../common/decorators';
 import type { AuthenticatedUser } from '../../common/decorators';
 import { WarrantiesService } from './warranties.service';
-import { ClaimWarrantyDto, QueryWarrantiesDto, VoidWarrantyDto } from './dto/warranty.dto';
+import {
+  ClaimWarrantyDto,
+  QueryWarrantiesDto,
+  VoidWarrantyDto,
+} from './dto/warranty.dto';
 
 @ApiTags('garantias')
 @ApiBearerAuth('access-token')

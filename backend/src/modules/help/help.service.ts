@@ -230,7 +230,8 @@ export class HelpService {
       },
     });
 
-    if (!recurso || recurso.deletedAt) throw new NotFoundException('El recurso no existe');
+    if (!recurso || recurso.deletedAt)
+      throw new NotFoundException('El recurso no existe');
 
     return this.present(recurso);
   }
@@ -245,7 +246,8 @@ export class HelpService {
       select: { id: true, url: true, fileUrl: true, kind: true, deletedAt: true },
     });
 
-    if (!recurso || recurso.deletedAt) throw new NotFoundException('El recurso no existe');
+    if (!recurso || recurso.deletedAt)
+      throw new NotFoundException('El recurso no existe');
 
     await this.prisma.helpResource.update({
       where: { id },
@@ -261,7 +263,8 @@ export class HelpService {
   async updateResource(id: string, dto: UpdateHelpResourceDto, actor: AuthenticatedUser) {
     const recurso = await this.prisma.helpResource.findUnique({ where: { id } });
 
-    if (!recurso || recurso.deletedAt) throw new NotFoundException('El recurso no existe');
+    if (!recurso || recurso.deletedAt)
+      throw new NotFoundException('El recurso no existe');
 
     this.assertCanModify(recurso.createdById, actor);
 
@@ -306,7 +309,8 @@ export class HelpService {
       select: { id: true, title: true, createdById: true, deletedAt: true },
     });
 
-    if (!recurso || recurso.deletedAt) throw new NotFoundException('El recurso no existe');
+    if (!recurso || recurso.deletedAt)
+      throw new NotFoundException('El recurso no existe');
 
     this.assertCanModify(recurso.createdById, actor);
 

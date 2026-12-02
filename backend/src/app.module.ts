@@ -57,7 +57,10 @@ import { MaintenanceModule } from './modules/maintenance/maintenance.module';
           level: config.get('app.isProduction') ? 'info' : 'debug',
           transport: config.get('app.isProduction')
             ? undefined
-            : { target: 'pino-pretty', options: { singleLine: true, translateTime: 'HH:MM:ss' } },
+            : {
+                target: 'pino-pretty',
+                options: { singleLine: true, translateTime: 'HH:MM:ss' },
+              },
           // Cada petición lleva un identificador que viaja hasta el
           // registro de auditoría y de errores.
           genReqId: (req, res) => {

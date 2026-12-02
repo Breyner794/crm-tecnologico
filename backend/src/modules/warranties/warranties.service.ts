@@ -1,11 +1,20 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { ItemCondition, Prisma, WarrantyStatus } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { CounterService } from '../../common/services/counter.service';
 import { PaginatedResult } from '../../common/dto/pagination.dto';
 import { AuditService } from '../audit/audit.service';
-import { ClaimWarrantyDto, QueryWarrantiesDto, VoidWarrantyDto } from './dto/warranty.dto';
+import {
+  ClaimWarrantyDto,
+  QueryWarrantiesDto,
+  VoidWarrantyDto,
+} from './dto/warranty.dto';
 
 /**
  * Control de garantías.
@@ -76,7 +85,7 @@ export class WarrantiesService {
         endsAt: cubierto ? this.addMonths(inicio, parte.warrantyMonths) : null,
         voidReason: cubierto
           ? null
-          : parte.warrantyNote ?? 'Componente entregado sin garantía',
+          : (parte.warrantyNote ?? 'Componente entregado sin garantía'),
       });
     }
 
@@ -149,10 +158,10 @@ export class WarrantiesService {
         endsAt: cubierto ? this.addMonths(inicio, item.warrantyMonths) : null,
         voidReason: cubierto
           ? null
-          : item.warrantyNote ??
+          : (item.warrantyNote ??
             (item.condition === ItemCondition.USED
               ? 'Artículo de segunda mano vendido sin garantía'
-              : 'Artículo vendido sin garantía'),
+              : 'Artículo vendido sin garantía')),
       });
     }
 
@@ -233,7 +242,9 @@ export class WarrantiesService {
       where: { id },
       include: {
         customer: true,
-        order: { select: { id: true, orderNumber: true, solution: true, deliveredAt: true } },
+        order: {
+          select: { id: true, orderNumber: true, solution: true, deliveredAt: true },
+        },
         sale: { select: { id: true, saleNumber: true, soldAt: true } },
         orderPart: true,
         saleItem: true,
@@ -435,11 +446,13 @@ export class WarrantiesService {
   //  Internos
   // ==================================================================
 
-  private present<T extends {
-    status: WarrantyStatus;
-    endsAt: Date | null;
-    months: number;
-  }>(garantia: T) {
+  private present<
+    T extends {
+      status: WarrantyStatus;
+      endsAt: Date | null;
+      months: number;
+    },
+  >(garantia: T) {
     const vigente =
       garantia.status === WarrantyStatus.ACTIVE &&
       (!garantia.endsAt || garantia.endsAt >= new Date());

@@ -89,7 +89,9 @@ export class EquipmentTagsService {
    */
   async eliminarPrefijo(prefix: string, actor: { id: string; email: string }) {
     const prefijos = await this.leerPrefijos();
-    const objetivo = prefijos.find((p) => p.prefix.toLowerCase() === prefix.toLowerCase());
+    const objetivo = prefijos.find(
+      (p) => p.prefix.toLowerCase() === prefix.toLowerCase(),
+    );
 
     if (!objetivo) {
       throw new BadRequestException('Ese consecutivo no está configurado');
@@ -128,7 +130,12 @@ export class EquipmentTagsService {
     const prefijos = await this.leerPrefijos();
     const prefijo =
       prefijos.find((p) => p.prefix.toLowerCase() === prefix.trim().toLowerCase()) ??
-      ({ prefix: prefix.trim(), padding: 4, startAt: 1, createdAt: '' } as PrefijoEtiqueta);
+      ({
+        prefix: prefix.trim(),
+        padding: 4,
+        startAt: 1,
+        createdAt: '',
+      } as PrefijoEtiqueta);
 
     const { siguiente, usados, ultima } = await this.calcularSiguiente(prefijo);
     return { prefix: prefijo.prefix, siguiente, usados, ultima };
@@ -266,7 +273,12 @@ export class EquipmentTagsService {
     return `${prefijo.prefix}${String(numero).padStart(prefijo.padding, '0')}`;
   }
 
-  private enteroEntre(valor: unknown, min: number, max: number, porDefecto: number): number {
+  private enteroEntre(
+    valor: unknown,
+    min: number,
+    max: number,
+    porDefecto: number,
+  ): number {
     const n = Number(valor);
     if (!Number.isFinite(n)) return porDefecto;
     return Math.min(Math.max(Math.trunc(n), min), max);

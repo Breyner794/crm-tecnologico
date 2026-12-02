@@ -20,7 +20,9 @@ const recortar = ({ value }: { value: unknown }) =>
 
 /** Número de serie en mayúsculas: evita duplicados por capitalización. */
 const normalizarSerie = ({ value }: { value: unknown }) =>
-  typeof value === 'string' && value.trim() !== '' ? value.trim().toUpperCase() : undefined;
+  typeof value === 'string' && value.trim() !== ''
+    ? value.trim().toUpperCase()
+    : undefined;
 
 export class CreateEquipmentDto {
   @ApiProperty({ description: 'Cliente dueño del equipo' })

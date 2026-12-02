@@ -102,7 +102,11 @@ export class HelpController {
 
   @Patch(':id')
   @ApiOperation({ summary: 'Actualizar un recurso' })
-  @Audit({ action: 'help.resource_updated', entity: 'HelpResource', entityIdFrom: 'params' })
+  @Audit({
+    action: 'help.resource_updated',
+    entity: 'HelpResource',
+    entityIdFrom: 'params',
+  })
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateHelpResourceDto,
@@ -113,8 +117,15 @@ export class HelpController {
 
   @Delete(':id')
   @ApiOperation({ summary: 'Eliminar un recurso' })
-  @Audit({ action: 'help.resource_deleted', entity: 'HelpResource', entityIdFrom: 'params' })
-  remove(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() actor: AuthenticatedUser) {
+  @Audit({
+    action: 'help.resource_deleted',
+    entity: 'HelpResource',
+    entityIdFrom: 'params',
+  })
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
     return this.help.removeResource(id, actor);
   }
 }

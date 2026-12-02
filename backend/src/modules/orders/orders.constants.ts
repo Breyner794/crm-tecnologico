@@ -118,7 +118,10 @@ export const TRANSICIONES_PERMITIDAS: Record<OrderStatus, OrderStatus[]> = {
 };
 
 /** Estados que cuentan como "orden cerrada". */
-export const ESTADOS_CERRADOS: OrderStatus[] = [OrderStatus.DELIVERED, OrderStatus.CANCELLED];
+export const ESTADOS_CERRADOS: OrderStatus[] = [
+  OrderStatus.DELIVERED,
+  OrderStatus.CANCELLED,
+];
 
 /** Estados que exigen que la orden tenga un técnico responsable. */
 export const ESTADOS_QUE_EXIGEN_RESPONSABLE: OrderStatus[] = [
