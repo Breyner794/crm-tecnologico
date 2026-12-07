@@ -107,7 +107,11 @@ export function NewOrderPage() {
         customerNotes: notaCliente.trim() || undefined,
         accessCredentials: claveDesbloqueo.trim() || undefined,
         hasBackup: tieneRespaldo,
-        promisedAt: fechaPrometida ? new Date(fechaPrometida).toISOString() : undefined,
+        // Se fija al mediodía local: con la medianoche, el paso a UTC
+        // adelanta o atrasa la fecha un día según la zona horaria.
+        promisedAt: fechaPrometida
+          ? new Date(`${fechaPrometida}T12:00:00`).toISOString()
+          : undefined,
         laborCost: manoDeObra ? Number(manoDeObra) : undefined,
         sendTrackingEmail: enviarEnlace && Boolean(cliente?.email),
       }),
@@ -224,7 +228,9 @@ export function NewOrderPage() {
                               {candidato.companyName ?? candidato.fullName}
                             </p>
                             <p className="text-xs text-muted-foreground">
-                              {[candidato.code, candidato.phone].filter(Boolean).join(' · ')}
+                              {[candidato.code, candidato.phone]
+                                .filter(Boolean)
+                                .join(' · ')}
                             </p>
                           </div>
 
@@ -390,8 +396,8 @@ export function NewOrderPage() {
                 />
                 <p className="text-xs leading-relaxed text-muted-foreground">
                   Es lo único que se muestra en la pantalla pública, junto al número de
-                  orden. Sin nombres ni teléfonos. Si lo dejas vacío, se genera a partir de
-                  la falla reportada.
+                  orden. Sin nombres ni teléfonos. Si lo dejas vacío, se genera a partir
+                  de la falla reportada.
                 </p>
               </div>
 
@@ -682,9 +688,7 @@ export function NewOrderPage() {
               </Button>
 
               {!cliente && (
-                <p className="text-xs text-muted-foreground">
-                  Falta elegir el cliente.
-                </p>
+                <p className="text-xs text-muted-foreground">Falta elegir el cliente.</p>
               )}
 
               {cliente && !problemaValido && (
