@@ -139,12 +139,12 @@ Rama: `mejoras/seguimiento-y-consecutivos`
 | 9 | Contacto + horarios (por definir) | Hecho: ajuste `taller.horarios` vacío |
 | 10 | Textos nuevos | Hecho |
 
-## Nota del punto 8 / 10
+## Nota del punto 8 / 10 — resuelto
 
 En el punto 8 el cliente aceptó **"Motivo de ingreso"**, pero en la lista del punto 10
-escribió **"Falla / trabajo solicitado"** para esa misma etiqueta. Quedó implementado
-"Motivo de ingreso". Cambiarlo es una línea en
-`frontend/src/pages/public/tracking-page.tsx`.
+escribió **"Falla / trabajo solicitado"** para esa misma etiqueta.
+
+**Decisión: se queda "Motivo de ingreso".** Es lo que está implementado.
 
 ## Pendiente del cliente
 
