@@ -107,6 +107,10 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
           className={cn(
             'h-full w-full min-w-0 flex-1 bg-transparent py-1 text-sm tabular-nums outline-none',
             'placeholder:text-muted-foreground disabled:cursor-not-allowed',
+            // El anillo de foco lo dibuja el recuadro de fuera. Sin
+            // esto, la regla global de `:focus-visible` le pone otro al
+            // input, que empieza después del «$» y lo tapa.
+            'focus-visible:ring-0 focus-visible:ring-offset-0',
             prefix !== undefined ? 'pl-2' : 'pl-3',
             suffix !== undefined ? 'pr-2' : 'pr-3',
             className,
