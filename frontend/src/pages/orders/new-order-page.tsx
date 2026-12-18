@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Textarea } from '@/components/ui/input';
-import { DateField } from '@/components/ui/date-field';
+import { DatePicker, fechaDeHoy } from '@/components/ui/date-picker';
 import { Label, Separator, Switch } from '@/components/ui/primitives';
 import {
   Select,
@@ -599,13 +599,13 @@ export function NewOrderPage() {
             <CardContent className="space-y-4">
               <div className="space-y-1.5">
                 <Label htmlFor="fecha-prometida">Entrega estimada</Label>
-                <DateField
+                <DatePicker
                   id="fecha-prometida"
                   clearable
                   // No tiene sentido prometer una entrega en el pasado.
-                  min={new Date().toISOString().slice(0, 10)}
+                  min={fechaDeHoy()}
                   value={fechaPrometida}
-                  onChange={(evento) => setFechaPrometida(evento.target.value)}
+                  onChange={setFechaPrometida}
                 />
                 <p className="text-xs text-muted-foreground">
                   Si se pasa esta fecha, la orden aparece como atrasada.

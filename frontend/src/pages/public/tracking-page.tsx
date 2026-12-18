@@ -381,8 +381,15 @@ function SeguimientoDetalle({
             <div className="grid gap-3 sm:grid-cols-2">
               <Dato label="Recepción registrada">{formatDateTime(datos.receivedAt)}</Dato>
 
+              {/*
+                La entrega estimada va sin hora a propósito: el taller
+                compromete un día, no una hora. El instante que se guarda
+                es el mediodía local, un relleno técnico para que el paso
+                a UTC no corra la fecha un día, y mostrarlo haría pasar
+                por promesa algo que nadie prometió.
+              */}
               {datos.promisedAt && !entregado && (
-                <Dato label="Entrega estimada">{formatDateTime(datos.promisedAt)}</Dato>
+                <Dato label="Entrega estimada">{formatDate(datos.promisedAt)}</Dato>
               )}
 
               {datos.deliveredAt && (
@@ -581,7 +588,9 @@ function SeguimientoDetalle({
               >
                 <div className="min-w-0">
                   <p className="text-sm font-medium">{garantia.itemName}</p>
-                  <p className="font-mono text-xs text-muted-foreground">{garantia.code}</p>
+                  <p className="font-mono text-xs text-muted-foreground">
+                    {garantia.code}
+                  </p>
                   {garantia.endsAt && (
                     <p className="text-xs text-muted-foreground">
                       Vigente hasta el {formatDate(garantia.endsAt)}
@@ -589,7 +598,10 @@ function SeguimientoDetalle({
                   )}
                 </div>
 
-                <Badge variant={garantia.isValid ? 'success' : 'secondary'} className="shrink-0">
+                <Badge
+                  variant={garantia.isValid ? 'success' : 'secondary'}
+                  className="shrink-0"
+                >
                   {garantia.isValid ? 'Vigente' : 'Sin cobertura'}
                 </Badge>
               </div>

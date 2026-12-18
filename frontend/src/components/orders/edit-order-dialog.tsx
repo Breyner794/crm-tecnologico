@@ -17,7 +17,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { Input, Textarea } from '@/components/ui/input';
-import { DateField } from '@/components/ui/date-field';
+import { DatePicker } from '@/components/ui/date-picker';
 import {
   Label,
   Separator,
@@ -224,7 +224,9 @@ export function EditOrderDialog({
   });
 
   const totalEstimado =
-    (manoObra === '' ? 0 : manoObra) + order.partsCost - (descuento === '' ? 0 : descuento);
+    (manoObra === '' ? 0 : manoObra) +
+    order.partsCost -
+    (descuento === '' ? 0 : descuento);
 
   return (
     <Dialog open={abierto} onOpenChange={cambiarApertura}>
@@ -300,8 +302,7 @@ export function EditOrderDialog({
                 placeholder="Resumen sin datos personales"
               />
               <p className="text-xs text-muted-foreground">
-                Es lo único que se ve en el tablero público y en el enlace de
-                seguimiento.
+                Es lo único que se ve en el tablero público y en el enlace de seguimiento.
               </p>
             </div>
 
@@ -484,11 +485,11 @@ export function EditOrderDialog({
 
             <div className="space-y-1.5">
               <Label htmlFor="editar-fecha">Entrega estimada</Label>
-              <DateField
+              <DatePicker
                 id="editar-fecha"
                 clearable
                 value={fechaPrometida}
-                onChange={(evento) => setFechaPrometida(evento.target.value)}
+                onChange={setFechaPrometida}
               />
               <p className="text-xs text-muted-foreground">
                 Si se pasa esta fecha, la orden aparece como atrasada.
