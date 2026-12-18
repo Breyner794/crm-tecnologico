@@ -13,7 +13,7 @@ import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { Input, NumberInput } from '@/components/ui/input';
 import { Checkbox, Label, Separator } from '@/components/ui/primitives';
 import type { NumberingEntry } from '@/types';
 
@@ -176,26 +176,24 @@ function SerieCard({ entrada }: { entrada: NumberingEntry }) {
 
           <div className="space-y-1.5">
             <Label htmlFor={`digitos-${entrada.serie}`}>Dígitos</Label>
-            <Input
+            <NumberInput
               id={`digitos-${entrada.serie}`}
-              type="number"
               min={1}
               max={12}
               value={digitos}
               onChange={(evento) => setDigitos(evento.target.value)}
-              className="w-24"
+              containerClassName="w-24"
             />
           </div>
 
           <div className="space-y-1.5">
             <Label htmlFor={`inicio-${entrada.serie}`}>Empieza en</Label>
-            <Input
+            <NumberInput
               id={`inicio-${entrada.serie}`}
-              type="number"
               min={1}
               value={inicio}
               onChange={(evento) => setInicio(evento.target.value)}
-              className="w-28"
+              containerClassName="w-28"
             />
           </div>
         </div>

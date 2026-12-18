@@ -31,7 +31,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input, Textarea } from '@/components/ui/input';
+import { Input, MoneyInput, NumberInput, Textarea } from '@/components/ui/input';
 import { Label, Separator, Switch } from '@/components/ui/primitives';
 import {
   Select,
@@ -40,12 +40,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import type {
-  Customer,
-  InventoryItem,
-  PaymentMethod,
-  PriceTier,
-} from '@/types';
+import type { Customer, InventoryItem, PaymentMethod, PriceTier } from '@/types';
 
 interface Linea {
   key: string;
@@ -512,8 +507,7 @@ export function NewSalePage() {
                         <div className="grid gap-2 sm:grid-cols-4">
                           <div className="space-y-1">
                             <Label className="text-xs font-normal">Cantidad</Label>
-                            <Input
-                              type="number"
+                            <NumberInput
                               min="1"
                               value={linea.quantity}
                               onChange={(evento) =>
@@ -521,15 +515,20 @@ export function NewSalePage() {
                                   quantity: Math.max(1, Number(evento.target.value)),
                                 })
                               }
-                              className="h-8 text-sm"
+                              containerClassName="h-8"
+                              className="text-sm"
                               invalid={sinExistencia}
                             />
                           </div>
 
                           <div className="space-y-1">
                             <Label className="text-xs font-normal">Precio</Label>
-                            <Input
-                              type="number"
+                            <MoneyInput
+                              // La moneda del artículo, no la del taller:
+                              // junto al campo se imprime el precio de
+                              // lista con esa misma moneda y verlos
+                              // distintos hace dudar de la cifra.
+                              currency={linea.item.currency}
                               step={PASO_PRECIO}
                               min="0"
                               value={linea.manualPrice}
@@ -539,7 +538,8 @@ export function NewSalePage() {
                                 })
                               }
                               placeholder={precioLista(linea.item).toFixed(2)}
-                              className="h-8 text-sm"
+                              containerClassName="h-8"
+                              className="text-sm"
                               invalid={bajoElPiso && !esAdmin}
                             />
                           </div>
@@ -560,9 +560,8 @@ export function NewSalePage() {
                           )}
 
                           <div className="space-y-1">
-                            <Label className="text-xs font-normal">Garantía (meses)</Label>
-                            <Input
-                              type="number"
+                            <Label className="text-xs font-normal">Garantía</Label>
+                            <NumberInput
                               min="0"
                               value={linea.warrantyMonths}
                               onChange={(evento) =>
@@ -571,7 +570,9 @@ export function NewSalePage() {
                                   hasWarranty: Number(evento.target.value) > 0,
                                 })
                               }
-                              className="h-8 text-sm"
+                              containerClassName="h-8"
+                              className="text-sm"
+                              suffix="meses"
                             />
                           </div>
                         </div>
@@ -622,7 +623,10 @@ export function NewSalePage() {
                 <Label htmlFor="nivel-venta" required>
                   Nivel de precio
                 </Label>
-                <Select value={nivel} onValueChange={(valor) => setNivel(valor as PriceTier)}>
+                <Select
+                  value={nivel}
+                  onValueChange={(valor) => setNivel(valor as PriceTier)}
+                >
                   <SelectTrigger id="nivel-venta">
                     <SelectValue />
                   </SelectTrigger>
@@ -634,7 +638,9 @@ export function NewSalePage() {
                     {esAdmin && (
                       <>
                         <SelectItem value="END_USER_MIN">Mínimo cliente final</SelectItem>
-                        <SelectItem value="DISTRIBUTOR_MIN">Mínimo distribuidor</SelectItem>
+                        <SelectItem value="DISTRIBUTOR_MIN">
+                          Mínimo distribuidor
+                        </SelectItem>
                       </>
                     )}
                   </SelectContent>
@@ -672,9 +678,8 @@ export function NewSalePage() {
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="descuento-venta">Descuento</Label>
-                  <Input
+                  <MoneyInput
                     id="descuento-venta"
-                    type="number"
                     step={PASO_PRECIO}
                     min="0"
                     value={descuento}
@@ -684,15 +689,15 @@ export function NewSalePage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="impuesto-venta">Impuesto (%)</Label>
-                  <Input
+                  <Label htmlFor="impuesto-venta">Impuesto</Label>
+                  <NumberInput
                     id="impuesto-venta"
-                    type="number"
                     step={PASO_PRECIO}
                     min="0"
                     max="100"
                     value={impuesto}
                     onChange={(evento) => setImpuesto(evento.target.value)}
+                    suffix="%"
                   />
                 </div>
               </div>
@@ -718,9 +723,8 @@ export function NewSalePage() {
 
               <div className="space-y-1.5">
                 <Label htmlFor="pagado-venta">Monto recibido</Label>
-                <Input
+                <MoneyInput
                   id="pagado-venta"
-                  type="number"
                   step={PASO_PRECIO}
                   min="0"
                   value={pagado}
@@ -843,7 +847,9 @@ function Fila({
 }) {
   return (
     <div className="flex items-center justify-between gap-2">
-      <span className={destacado ? 'text-xs font-medium' : 'text-xs text-muted-foreground'}>
+      <span
+        className={destacado ? 'text-xs font-medium' : 'text-xs text-muted-foreground'}
+      >
         {label}
       </span>
       <span

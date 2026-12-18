@@ -144,6 +144,23 @@
   }
 }
 
+/* --- Campos numéricos ---
+   Las flechas de incrementar que pintan los navegadores no sirven aquí:
+   los importes se escriben, no se suben de uno en uno, y un clic de más
+   cambia un precio sin que nadie lo note. Se quitan en toda la
+   aplicación; el campo sigue siendo `type="number"`, así que conserva
+   el teclado numérico en el móvil y la validación del navegador. */
+input[type='number']::-webkit-outer-spin-button,
+input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
 @layer utilities {
   .no-scrollbar::-webkit-scrollbar {
     display: none;

@@ -12,7 +12,7 @@ import { PageHeader } from '@/components/shared/page-header';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input, Textarea } from '@/components/ui/input';
+import { Input, MoneyInput, NumberInput, Textarea } from '@/components/ui/input';
 import { DatePicker, fechaDeHoy } from '@/components/ui/date-picker';
 import { Label, Separator, Switch } from '@/components/ui/primitives';
 import {
@@ -505,8 +505,7 @@ export function NewOrderPage() {
                       >
                         <span className="flex-1 text-sm">{accesorio.name}</span>
 
-                        <Input
-                          type="number"
+                        <NumberInput
                           min="1"
                           value={accesorio.quantity}
                           onChange={(evento) =>
@@ -521,7 +520,8 @@ export function NewOrderPage() {
                               ),
                             )
                           }
-                          className="h-7 w-16 text-center text-sm"
+                          containerClassName="h-7 w-16"
+                          className="text-center text-sm"
                         />
 
                         <Button
@@ -614,9 +614,8 @@ export function NewOrderPage() {
 
               <div className="space-y-1.5">
                 <Label htmlFor="mano-obra">Mano de obra estimada</Label>
-                <Input
+                <MoneyInput
                   id="mano-obra"
-                  type="number"
                   step={PASO_PRECIO}
                   min="0"
                   value={manoDeObra}

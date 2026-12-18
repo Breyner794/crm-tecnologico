@@ -7,7 +7,7 @@ import { equipmentApi } from '@/api';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { Input, NumberInput } from '@/components/ui/input';
 import { Label } from '@/components/ui/primitives';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 
@@ -102,26 +102,24 @@ export function TagPrefixesCard() {
 
           <div className="space-y-1.5">
             <Label htmlFor="digitos-etiqueta">Dígitos</Label>
-            <Input
+            <NumberInput
               id="digitos-etiqueta"
-              type="number"
               min={1}
               max={10}
               value={digitos}
               onChange={(evento) => setDigitos(evento.target.value)}
-              className="sm:w-24"
+              containerClassName="sm:w-24"
             />
           </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="inicio-etiqueta">Empieza en</Label>
-            <Input
+            <NumberInput
               id="inicio-etiqueta"
-              type="number"
               min={0}
               value={inicio}
               onChange={(evento) => setInicio(evento.target.value)}
-              className="sm:w-28"
+              containerClassName="sm:w-28"
             />
           </div>
 
@@ -131,8 +129,8 @@ export function TagPrefixesCard() {
           </Button>
 
           <p className="text-2xs text-muted-foreground sm:col-span-4">
-            Así quedaría la primera etiqueta: <span className="font-mono">{ejemplo}</span>.
-            El prefijo admite letras, números, punto, guion, guion bajo y barra.
+            Así quedaría la primera etiqueta: <span className="font-mono">{ejemplo}</span>
+            . El prefijo admite letras, números, punto, guion, guion bajo y barra.
           </p>
         </form>
 
@@ -169,7 +167,11 @@ export function TagPrefixesCard() {
 
                 <ConfirmDialog
                   trigger={
-                    <Button variant="ghost" size="sm" className="shrink-0 text-destructive">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="shrink-0 text-destructive"
+                    >
                       <Trash2 />
                       Quitar
                     </Button>

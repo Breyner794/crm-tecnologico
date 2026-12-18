@@ -15,7 +15,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { Input, Textarea } from '@/components/ui/input';
+import { Input, MoneyInput, NumberInput, Textarea } from '@/components/ui/input';
 import { Label } from '@/components/ui/primitives';
 import type { InventoryItem, StockMovementType } from '@/types';
 
@@ -78,7 +78,11 @@ const TIPOS: Array<{
  * auditar. Una entrada por compra con costo distinto actualiza además el
  * costo de referencia del artículo.
  */
-export function StockMovementDialog({ item, trigger, onSaved }: StockMovementDialogProps) {
+export function StockMovementDialog({
+  item,
+  trigger,
+  onSaved,
+}: StockMovementDialogProps) {
   const [abierto, setAbierto] = useState(false);
   const [tipo, setTipo] = useState<StockMovementType>('PURCHASE_IN');
   const [cantidad, setCantidad] = useState('1');
@@ -181,13 +185,13 @@ export function StockMovementDialog({ item, trigger, onSaved }: StockMovementDia
               <Label htmlFor="cantidad-movimiento" required>
                 Cantidad
               </Label>
-              <Input
+              <NumberInput
                 id="cantidad-movimiento"
-                type="number"
                 min="1"
                 value={cantidad}
                 onChange={(evento) => setCantidad(evento.target.value)}
                 invalid={insuficiente}
+                suffix="unidades"
               />
               {insuficiente && (
                 <p className="text-xs text-destructive">
@@ -200,9 +204,8 @@ export function StockMovementDialog({ item, trigger, onSaved }: StockMovementDia
             {tipo === 'PURCHASE_IN' && (
               <div className="space-y-1.5">
                 <Label htmlFor="costo-movimiento">Costo unitario</Label>
-                <Input
+                <MoneyInput
                   id="costo-movimiento"
-                  type="number"
                   step={PASO_PRECIO}
                   min="0"
                   value={costo}

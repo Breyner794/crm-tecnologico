@@ -9,7 +9,7 @@ import { cn, formatDateTime, formatRelative, initials } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input, Textarea } from '@/components/ui/input';
+import { NumberInput, Textarea } from '@/components/ui/input';
 import { Avatar, AvatarFallback, Label, Switch } from '@/components/ui/primitives';
 import { EmptyState } from '@/components/shared/empty-state';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
@@ -114,17 +114,21 @@ export function OrderNotesSection({ order, onDone }: OrderNotesSectionProps) {
 
               <div className="flex items-center gap-3">
                 <div className="flex items-center gap-2">
-                  <Label htmlFor="minutos" className="whitespace-nowrap text-xs font-normal">
+                  <Label
+                    htmlFor="minutos"
+                    className="whitespace-nowrap text-xs font-normal"
+                  >
                     Minutos
                   </Label>
-                  <Input
+                  <NumberInput
                     id="minutos"
-                    type="number"
                     min="0"
                     value={minutos}
                     onChange={(evento) => setMinutos(evento.target.value)}
                     placeholder="—"
-                    className="h-8 w-20 text-sm"
+                    containerClassName="h-8 w-20"
+                    className="text-sm"
+                    suffix="min"
                   />
                 </div>
 
@@ -224,7 +228,8 @@ export function OrderNotesSection({ order, onDone }: OrderNotesSectionProps) {
                       </p>
 
                       <p className="text-2xs text-muted-foreground">
-                        {formatRelative(nota.createdAt)} · {formatDateTime(nota.createdAt)}
+                        {formatRelative(nota.createdAt)} ·{' '}
+                        {formatDateTime(nota.createdAt)}
                       </p>
                     </div>
 
@@ -248,7 +253,9 @@ export function OrderNotesSection({ order, onDone }: OrderNotesSectionProps) {
                         }
                         confirmLabel="Eliminar"
                         destructive
-                        onConfirm={() => quitar.mutateAsync(nota.id).then(() => undefined)}
+                        onConfirm={() =>
+                          quitar.mutateAsync(nota.id).then(() => undefined)
+                        }
                       />
                     )}
                   </li>

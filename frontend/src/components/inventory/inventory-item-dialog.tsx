@@ -28,7 +28,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { Input, Textarea } from '@/components/ui/input';
+import { Input, MoneyInput, NumberInput, Textarea } from '@/components/ui/input';
 import {
   Label,
   Separator,
@@ -255,7 +255,8 @@ export function InventoryItemDialog({
   });
 
   const eliminarCategoria = useMutation({
-    mutationFn: (categoria: InventoryCategory) => inventoryApi.removeCategory(categoria.id),
+    mutationFn: (categoria: InventoryCategory) =>
+      inventoryApi.removeCategory(categoria.id),
     onSuccess: (respuesta, categoria) => {
       setCategoriasBorradas((actual) => [...actual, categoria.id]);
       if (datos.categoryId === categoria.id) actualizar('categoryId', '');
@@ -308,7 +309,9 @@ export function InventoryItemDialog({
     },
     onSuccess: (guardado) => {
       toast.success(
-        esEdicion ? `${guardado.name} actualizado` : `${guardado.name} agregado al catálogo`,
+        esEdicion
+          ? `${guardado.name} actualizado`
+          : `${guardado.name} agregado al catálogo`,
       );
       cambiarAbierto(false);
       onSaved();
@@ -347,7 +350,9 @@ export function InventoryItemDialog({
   const avisos: string[] = [];
 
   if (minDistribuidor > 0 && minDistribuidor < costo) {
-    avisos.push('El mínimo de distribuidor está por debajo del costo: se vendería con pérdida.');
+    avisos.push(
+      'El mínimo de distribuidor está por debajo del costo: se vendería con pérdida.',
+    );
   }
 
   if (minClienteFinal > 0 && minClienteFinal < costo) {
@@ -399,7 +404,10 @@ export function InventoryItemDialog({
                   id="sku"
                   value={datos.sku}
                   onChange={(evento) =>
-                    actualizar('sku', evento.target.value.toUpperCase().replace(/\s+/g, '-'))
+                    actualizar(
+                      'sku',
+                      evento.target.value.toUpperCase().replace(/\s+/g, '-'),
+                    )
                   }
                   disabled={esEdicion}
                   placeholder="RAM-DDR4-8GB"
@@ -431,7 +439,9 @@ export function InventoryItemDialog({
                 <Label htmlFor="condicion">Condición</Label>
                 <Select
                   value={datos.condition}
-                  onValueChange={(valor) => actualizar('condition', valor as ItemCondition)}
+                  onValueChange={(valor) =>
+                    actualizar('condition', valor as ItemCondition)
+                  }
                 >
                   <SelectTrigger id="condicion">
                     <SelectValue />
@@ -575,7 +585,9 @@ export function InventoryItemDialog({
                                 autoFocus
                                 aria-label={`Nuevo nombre de ${categoria.name}`}
                                 value={nombreEditado}
-                                onChange={(evento) => setNombreEditado(evento.target.value)}
+                                onChange={(evento) =>
+                                  setNombreEditado(evento.target.value)
+                                }
                                 onKeyDown={(evento) => {
                                   if (evento.key === 'Enter') {
                                     evento.preventDefault();
@@ -600,7 +612,9 @@ export function InventoryItemDialog({
                                 type="button"
                                 size="icon-sm"
                                 title="Guardar nombre"
-                                disabled={!nombreEditadoValido || renombrarCategoria.isPending}
+                                disabled={
+                                  !nombreEditadoValido || renombrarCategoria.isPending
+                                }
                                 onClick={() => renombrarCategoria.mutate(categoria)}
                               >
                                 <Check />
@@ -676,8 +690,8 @@ export function InventoryItemDialog({
                     )}
 
                     <p className="px-1 pt-1 text-xs leading-relaxed text-muted-foreground">
-                      Una categoría con artículos o subcategorías no se puede
-                      eliminar: primero hay que moverlos.
+                      Una categoría con artículos o subcategorías no se puede eliminar:
+                      primero hay que moverlos.
                     </p>
                   </div>
                 )}
@@ -755,14 +769,13 @@ export function InventoryItemDialog({
               <Label htmlFor="costo" required>
                 Costo de adquisición
               </Label>
-              <Input
+              <MoneyInput
                 id="costo"
-                type="number"
                 step={PASO_PRECIO}
                 min="0"
                 value={datos.costPrice}
                 onChange={(evento) => actualizar('costPrice', evento.target.value)}
-                className="max-w-[200px]"
+                containerClassName="max-w-[200px]"
               />
               <p className="text-xs text-muted-foreground">
                 Es la base del margen. No se muestra a los técnicos.
@@ -778,9 +791,8 @@ export function InventoryItemDialog({
 
                 <div className="space-y-1.5">
                   <Label htmlFor="precio-distribuidor">Precio de venta</Label>
-                  <Input
+                  <MoneyInput
                     id="precio-distribuidor"
-                    type="number"
                     step={PASO_PRECIO}
                     min="0"
                     value={datos.priceDistributor}
@@ -792,9 +804,8 @@ export function InventoryItemDialog({
 
                 <div className="space-y-1.5">
                   <Label htmlFor="min-distribuidor">Mínimo autorizado</Label>
-                  <Input
+                  <MoneyInput
                     id="min-distribuidor"
-                    type="number"
                     step={PASO_PRECIO}
                     min="0"
                     value={datos.priceDistributorMin}
@@ -822,9 +833,8 @@ export function InventoryItemDialog({
                   <Label htmlFor="precio-cliente" required>
                     Precio de venta
                   </Label>
-                  <Input
+                  <MoneyInput
                     id="precio-cliente"
-                    type="number"
                     step={PASO_PRECIO}
                     min="0"
                     value={datos.priceEndUser}
@@ -834,13 +844,14 @@ export function InventoryItemDialog({
 
                 <div className="space-y-1.5">
                   <Label htmlFor="min-cliente">Mínimo autorizado</Label>
-                  <Input
+                  <MoneyInput
                     id="min-cliente"
-                    type="number"
                     step={PASO_PRECIO}
                     min="0"
                     value={datos.priceEndUserMin}
-                    onChange={(evento) => actualizar('priceEndUserMin', evento.target.value)}
+                    onChange={(evento) =>
+                      actualizar('priceEndUserMin', evento.target.value)
+                    }
                     invalid={minClienteFinal > clienteFinal && clienteFinal > 0}
                   />
                   <p className="text-xs leading-relaxed text-muted-foreground">
@@ -881,16 +892,16 @@ export function InventoryItemDialog({
             )}
 
             <div className="space-y-1.5">
-              <Label htmlFor="impuesto">Impuesto aplicable (%)</Label>
-              <Input
+              <Label htmlFor="impuesto">Impuesto aplicable</Label>
+              <NumberInput
                 id="impuesto"
-                type="number"
                 step={PASO_PRECIO}
                 min="0"
                 max="100"
                 value={datos.taxRate}
                 onChange={(evento) => actualizar('taxRate', evento.target.value)}
-                className="max-w-[140px]"
+                containerClassName="max-w-[140px]"
+                suffix="%"
               />
             </div>
           </TabsContent>
@@ -901,12 +912,12 @@ export function InventoryItemDialog({
               {!esEdicion && (
                 <div className="space-y-1.5">
                   <Label htmlFor="existencia-inicial">Existencia inicial</Label>
-                  <Input
+                  <NumberInput
                     id="existencia-inicial"
-                    type="number"
                     min="0"
                     value={datos.stockQty}
                     onChange={(evento) => actualizar('stockQty', evento.target.value)}
+                    suffix="unidades"
                   />
                   <p className="text-xs leading-relaxed text-muted-foreground">
                     Entra como movimiento de compra, para que el kardex cuadre desde el
@@ -917,12 +928,12 @@ export function InventoryItemDialog({
 
               <div className="space-y-1.5">
                 <Label htmlFor="minimo">Mínimo para avisar de reposición</Label>
-                <Input
+                <NumberInput
                   id="minimo"
-                  type="number"
                   min="0"
                   value={datos.reorderLevel}
                   onChange={(evento) => actualizar('reorderLevel', evento.target.value)}
+                  suffix="unidades"
                 />
                 <p className="text-xs text-muted-foreground">
                   Con 0 no se avisa de este artículo.
@@ -983,21 +994,21 @@ export function InventoryItemDialog({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="meses-garantia-articulo">Meses de garantía</Label>
-              <Input
+              <Label htmlFor="meses-garantia-articulo">Garantía del artículo</Label>
+              <NumberInput
                 id="meses-garantia-articulo"
-                type="number"
                 min="0"
                 max="240"
                 value={datos.warrantyMonths}
                 onChange={(evento) => actualizar('warrantyMonths', evento.target.value)}
                 disabled={!datos.hasWarranty}
-                className="max-w-[140px]"
+                containerClassName="max-w-[140px]"
+                suffix="meses"
               />
               {datos.condition !== 'NEW' && datos.hasWarranty && (
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  En segunda mano suele ofrecerse una garantía corta (1 a 3 meses) que cubra
-                  solo el funcionamiento.
+                  En segunda mano suele ofrecerse una garantía corta (1 a 3 meses) que
+                  cubra solo el funcionamiento.
                 </p>
               )}
             </div>
@@ -1006,7 +1017,8 @@ export function InventoryItemDialog({
               <div className="space-y-0.5">
                 <Label htmlFor="control-serie">Se controla por número de serie</Label>
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  Para equipos y discos, donde interesa saber qué unidad concreta se vendio.
+                  Para equipos y discos, donde interesa saber qué unidad concreta se
+                  vendio.
                 </p>
               </div>
 

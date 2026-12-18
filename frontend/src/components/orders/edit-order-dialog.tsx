@@ -16,7 +16,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { Input, Textarea } from '@/components/ui/input';
+import { Input, MoneyInput, NumberInput, Textarea } from '@/components/ui/input';
 import { DatePicker } from '@/components/ui/date-picker';
 import {
   Label,
@@ -354,8 +354,7 @@ export function EditOrderDialog({
                     >
                       <span className="flex-1 text-sm">{accesorio.name}</span>
 
-                      <Input
-                        type="number"
+                      <NumberInput
                         min="1"
                         value={accesorio.quantity ?? 1}
                         onChange={(evento) =>
@@ -370,7 +369,8 @@ export function EditOrderDialog({
                             ),
                           )
                         }
-                        className="h-7 w-16 text-center text-sm"
+                        containerClassName="h-7 w-16"
+                        className="text-center text-sm"
                       />
 
                       <Button
@@ -497,15 +497,15 @@ export function EditOrderDialog({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="editar-garantia">Garantía de la mano de obra (días)</Label>
-              <Input
+              <Label htmlFor="editar-garantia">Garantía de la mano de obra</Label>
+              <NumberInput
                 id="editar-garantia"
-                type="number"
                 min="0"
                 max="3650"
                 value={garantiaDias}
                 onChange={(evento) => setGarantiaDias(aMonto(evento.target.value))}
-                className="max-w-[140px]"
+                containerClassName="max-w-[140px]"
+                suffix="días"
               />
             </div>
           </TabsContent>
@@ -519,9 +519,8 @@ export function EditOrderDialog({
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="editar-mano-obra">Mano de obra</Label>
-                <Input
+                <MoneyInput
                   id="editar-mano-obra"
-                  type="number"
                   min="0"
                   step="0.01"
                   value={manoObra}
@@ -531,9 +530,8 @@ export function EditOrderDialog({
 
               <div className="space-y-1.5">
                 <Label htmlFor="editar-descuento">Descuento</Label>
-                <Input
+                <MoneyInput
                   id="editar-descuento"
-                  type="number"
                   min="0"
                   step="0.01"
                   value={descuento}

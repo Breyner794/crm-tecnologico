@@ -48,6 +48,23 @@ export function formatMoney(
 }
 
 /**
+ * Símbolo de la moneda, tal como lo escribe el idioma del taller: «$»
+ * para el peso colombiano, «US$» para el dólar visto desde aquí.
+ *
+ * Se saca del mismo formateador que imprime los importes, así el
+ * símbolo que acompaña al campo y el que luego se muestra en la ficha
+ * no pueden discrepar.
+ */
+export function simboloMoneda(moneda: string = MONEDA): string {
+  const partes = new Intl.NumberFormat(LOCALE, {
+    style: 'currency',
+    currency: moneda,
+  }).formatToParts(0);
+
+  return partes.find((parte) => parte.type === 'currency')?.value ?? '$';
+}
+
+/**
  * Paso del campo de precio según la moneda: en pesos no tiene sentido
  * que las flechas del input muevan de centavo en centavo.
  */

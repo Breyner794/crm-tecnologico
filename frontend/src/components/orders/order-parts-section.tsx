@@ -10,7 +10,7 @@ import { cn, formatMoney, PASO_PRECIO } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { Input, MoneyInput, NumberInput } from '@/components/ui/input';
 import { Label, Separator, Switch } from '@/components/ui/primitives';
 import {
   Dialog,
@@ -143,7 +143,8 @@ export function OrderPartsSection({ order, onDone }: OrderPartsSectionProps) {
                     <TableCell>
                       {parte.hasWarranty && parte.warrantyMonths > 0 ? (
                         <Badge variant="success">
-                          {parte.warrantyMonths} {parte.warrantyMonths === 1 ? 'mes' : 'meses'}
+                          {parte.warrantyMonths}{' '}
+                          {parte.warrantyMonths === 1 ? 'mes' : 'meses'}
                         </Badge>
                       ) : (
                         <Badge variant="secondary">Sin garantía</Badge>
@@ -186,7 +187,9 @@ export function OrderPartsSection({ order, onDone }: OrderPartsSectionProps) {
                           description={`Se quitará "${parte.description}" de la orden y las ${parte.quantity} unidad(es) volverán al inventario.`}
                           confirmLabel="Retirar"
                           destructive
-                          onConfirm={() => quitar.mutateAsync(parte.id).then(() => undefined)}
+                          onConfirm={() =>
+                            quitar.mutateAsync(parte.id).then(() => undefined)
+                          }
                         />
                       </TableCell>
                     )}
@@ -423,8 +426,9 @@ function AddPartDialog({ order, onDone }: OrderPartsSectionProps) {
                 resultados?.length === 0 &&
                 !seleccionado && (
                   <p className="rounded-md bg-muted/60 p-3 text-sm text-muted-foreground">
-                    No hay artículos que coincidan con «{busquedaRetrasada}». Si la pieza no
-                    está en el catálogo, activa la opción de componente fuera del inventario.
+                    No hay artículos que coincidan con «{busquedaRetrasada}». Si la pieza
+                    no está en el catálogo, activa la opción de componente fuera del
+                    inventario.
                   </p>
                 )}
 
@@ -463,7 +467,9 @@ function AddPartDialog({ order, onDone }: OrderPartsSectionProps) {
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="END_USER">Venta a cliente final</SelectItem>
-                          <SelectItem value="DISTRIBUTOR">Venta a distribuidor</SelectItem>
+                          <SelectItem value="DISTRIBUTOR">
+                            Venta a distribuidor
+                          </SelectItem>
                           {/* Los niveles mínimos son del administrador: son
                               el piso autorizado, no una lista de venta. */}
                           {esAdmin && (
@@ -485,9 +491,8 @@ function AddPartDialog({ order, onDone }: OrderPartsSectionProps) {
 
                     <div className="space-y-1.5">
                       <Label htmlFor="precio-manual">Precio a cobrar (opcional)</Label>
-                      <Input
+                      <MoneyInput
                         id="precio-manual"
-                        type="number"
                         step={PASO_PRECIO}
                         min="0"
                         value={precioManual}
@@ -524,13 +529,15 @@ function AddPartDialog({ order, onDone }: OrderPartsSectionProps) {
                 <Label htmlFor="cantidad" required>
                   Cantidad
                 </Label>
-                <Input
+                <NumberInput
                   id="cantidad"
-                  type="number"
                   min="1"
                   value={cantidad}
-                  onChange={(evento) => setCantidad(Math.max(1, Number(evento.target.value)))}
+                  onChange={(evento) =>
+                    setCantidad(Math.max(1, Number(evento.target.value)))
+                  }
                   invalid={sinExistencia}
+                  suffix="unidades"
                 />
                 {sinExistencia && seleccionado && (
                   <p className="text-xs text-destructive">
@@ -544,9 +551,8 @@ function AddPartDialog({ order, onDone }: OrderPartsSectionProps) {
                   <Label htmlFor="precio-libre" required>
                     Precio unitario
                   </Label>
-                  <Input
+                  <MoneyInput
                     id="precio-libre"
-                    type="number"
                     step={PASO_PRECIO}
                     min="0"
                     value={precioManual}
@@ -567,17 +573,19 @@ function AddPartDialog({ order, onDone }: OrderPartsSectionProps) {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="meses-garantia">Meses de garantía</Label>
-                <Input
+                <Label htmlFor="meses-garantia">Garantía del componente</Label>
+                <NumberInput
                   id="meses-garantia"
-                  type="number"
                   min="0"
                   max="240"
                   value={meses}
                   onChange={(evento) =>
-                    setMeses(evento.target.value === '' ? '' : Number(evento.target.value))
+                    setMeses(
+                      evento.target.value === '' ? '' : Number(evento.target.value),
+                    )
                   }
                   disabled={!conGarantia}
+                  suffix="meses"
                 />
               </div>
             </div>
