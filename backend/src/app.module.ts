@@ -35,6 +35,7 @@ import { SearchModule } from './modules/search/search.module';
 import { DocumentsModule } from './modules/documents/documents.module';
 import { FilesModule } from './modules/files/files.module';
 import { SettingsModule } from './modules/settings/settings.module';
+import { NumberingModule } from './modules/numbering/numbering.module';
 import { TemplatesModule } from './modules/templates/templates.module';
 import { HealthModule } from './modules/health/health.module';
 import { MaintenanceModule } from './modules/maintenance/maintenance.module';
@@ -136,6 +137,7 @@ import { MaintenanceModule } from './modules/maintenance/maintenance.module';
     FilesModule,
     DocumentsModule,
     SettingsModule,
+    NumberingModule,
     TemplatesModule,
     AuditModule,
     ErrorLogsModule,

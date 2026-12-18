@@ -13,12 +13,19 @@ import {
 } from 'lucide-react';
 
 import { useAuthStore } from '@/stores/auth-store';
-import { navigationFor } from '@/routes/navigation';
+import { navigationFor, type NavItem } from '@/routes/navigation';
 import { useTheme } from '@/hooks/use-theme';
 import { useBranding } from '@/hooks/use-branding';
 import { cn, initials } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { Avatar, AvatarFallback, Separator, Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/primitives';
+import {
+  Avatar,
+  AvatarFallback,
+  Separator,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/primitives';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,7 +37,7 @@ import {
 import { GlobalSearch } from '@/components/shared/global-search';
 import { SectionLoader } from '@/components/shared/full-page-loader';
 
-const NOMBRE_APP = import.meta.env.VITE_APP_NAME ?? 'CRM Tecnológico';
+const NOMBRE_APP = import.meta.env.VITE_APP_NAME ?? '4Tech';
 
 export function AppLayout() {
   const user = useAuthStore((estado) => estado.user);
@@ -103,22 +110,12 @@ export function AppLayout() {
               </p>
 
               {seccion.items.map((item) => (
-                <NavLink
+                <EntradaMenu
                   key={item.to}
-                  to={item.to}
-                  onClick={() => setMenuAbierto(false)}
-                  className={({ isActive }) =>
-                    cn(
-                      'flex items-center gap-2.5 rounded-md px-2 py-2 text-sm font-medium transition-colors',
-                      isActive
-                        ? 'bg-primary/10 text-primary'
-                        : 'text-muted-foreground hover:bg-accent hover:text-foreground',
-                    )
-                  }
-                >
-                  <item.icon className="size-4 shrink-0" />
-                  <span className="truncate">{item.label}</span>
-                </NavLink>
+                  item={item}
+                  rutaActual={location.pathname}
+                  onNavegar={() => setMenuAbierto(false)}
+                />
               ))}
             </div>
           ))}
@@ -261,6 +258,96 @@ export function AppLayout() {
 
       {esAdmin && (
         <GlobalSearch open={buscadorAbierto} onOpenChange={setBuscadorAbierto} />
+      )}
+    </div>
+  );
+}
+
+// =====================================================================
+
+/**
+ * Entrada del menú lateral.
+ *
+ * Las que tienen subentradas —hoy solo Configuración— se despliegan al
+ * estar dentro de su sección. Mantenerlas cerradas el resto del tiempo
+ * deja el menú legible: la configuración son cuatro pantallas y no
+ * compiten con el trabajo diario.
+ */
+function EntradaMenu({
+  item,
+  rutaActual,
+  onNavegar,
+}: {
+  item: NavItem;
+  rutaActual: string;
+  onNavegar: () => void;
+}) {
+  const hijos = item.children ?? [];
+  const dentro = rutaActual === item.to || rutaActual.startsWith(`${item.to}/`);
+
+  if (hijos.length === 0) {
+    return (
+      <NavLink
+        to={item.to}
+        onClick={onNavegar}
+        className={({ isActive }) =>
+          cn(
+            'flex items-center gap-2.5 rounded-md px-2 py-2 text-sm font-medium transition-colors',
+            isActive
+              ? 'bg-primary/10 text-primary'
+              : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+          )
+        }
+      >
+        <item.icon className="size-4 shrink-0" />
+        <span className="truncate">{item.label}</span>
+      </NavLink>
+    );
+  }
+
+  return (
+    <div>
+      <Link
+        to={item.to}
+        onClick={onNavegar}
+        className={cn(
+          'flex items-center gap-2.5 rounded-md px-2 py-2 text-sm font-medium transition-colors',
+          dentro
+            ? 'text-foreground'
+            : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+        )}
+      >
+        <item.icon className="size-4 shrink-0" />
+        <span className="flex-1 truncate">{item.label}</span>
+        <ChevronDown
+          className={cn(
+            'size-3.5 shrink-0 transition-transform',
+            dentro ? 'rotate-0' : '-rotate-90',
+          )}
+        />
+      </Link>
+
+      {dentro && (
+        <div className="ml-4 mt-1 space-y-0.5 border-l pl-3">
+          {hijos.map((hijo) => (
+            <NavLink
+              key={hijo.to}
+              to={hijo.to}
+              end={hijo.to === item.to}
+              onClick={onNavegar}
+              className={({ isActive }) =>
+                cn(
+                  'block truncate rounded-md px-2 py-1.5 text-sm transition-colors',
+                  isActive
+                    ? 'bg-primary/10 font-medium text-primary'
+                    : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                )
+              }
+            >
+              {hijo.label}
+            </NavLink>
+          ))}
+        </div>
       )}
     </div>
   );

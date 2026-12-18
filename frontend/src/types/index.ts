@@ -509,7 +509,13 @@ export interface StockMovement {
   note?: string | null;
   serialNumbers?: string[] | null;
   createdAt: string;
-  item?: { id: string; sku: string; name: string; condition: ItemCondition; unit: string };
+  item?: {
+    id: string;
+    sku: string;
+    name: string;
+    condition: ItemCondition;
+    unit: string;
+  };
   user?: { id: string; fullName: string } | null;
   order?: { id: string; orderNumber: string } | null;
   sale?: { id: string; saleNumber: string } | null;
@@ -872,13 +878,23 @@ export interface TrackingResult {
   status: OrderStatus;
   statusLabel: string;
   serviceKind: ServiceKind;
-  equipment?: { type: EquipmentType; label: string } | null;
+  equipment?: {
+    type: EquipmentType;
+    typeLabel: string;
+    brand?: string | null;
+    model?: string | null;
+    serialNumber?: string | null;
+    label: string;
+  } | null;
   reportedProblem: string;
   intakeCondition?: string | null;
   intakeAccessories?: IntakeAccessory[] | null;
   customerNotes?: string | null;
   solution?: string | null;
   recommendations?: string | null;
+  laborCost: number;
+  partsCost: number;
+  discount: number;
   total: number;
   currency: string;
   isPaid: boolean;
@@ -914,11 +930,37 @@ export interface TrackingResult {
   }>;
   companyName: string;
   companyPhone: string;
+  companyAddress: string;
+  companyWhatsapp: string;
+  companySchedule: string;
 }
 
 // ---------------------------------------------------------------------
 //  Configuración
 // ---------------------------------------------------------------------
+
+/** Consecutivos configurables: órdenes, clientes, ventas y garantías. */
+export type NumberingSeries = 'ORD' | 'CLI' | 'VTA' | 'GAR';
+
+export interface NumberingFormat {
+  prefix: string;
+  includeYear: boolean;
+  padding: number;
+  startAt: number;
+}
+
+export interface NumberingEntry {
+  serie: NumberingSeries;
+  nombre: string;
+  formato: NumberingFormat;
+  porDefecto: NumberingFormat;
+  personalizado: boolean;
+  year: number;
+  /** Número que saldría ahora mismo, sin consumirlo. */
+  siguiente: string;
+  emitidos: number;
+  ultimo: string | null;
+}
 
 /** Logotipos reemplazables desde la configuración. */
 export type LogoSlot = 'sidebar' | 'favicon';

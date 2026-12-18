@@ -7,6 +7,7 @@ import { CryptoService } from '../../common/services/crypto.service';
 import { MoneyService } from '../../common/services/money.service';
 import {
   ESTADOS_EN_TABLERO,
+  ETIQUETAS_EQUIPO,
   ETIQUETAS_ESTADO,
   ETIQUETAS_ESTADO_PUBLICAS,
 } from '../orders/orders.constants';
@@ -55,7 +56,9 @@ export class PublicService {
     const orden = await this.prisma.serviceOrder.findUnique({
       where: { publicToken: token },
       include: {
-        equipment: { select: { type: true, brand: true, model: true } },
+        equipment: {
+          select: { type: true, brand: true, model: true, serialNumber: true },
+        },
         notes: {
           where: { visibility: NoteVisibility.CUSTOMER, deletedAt: null },
           orderBy: { createdAt: 'desc' },
@@ -120,7 +123,9 @@ export class PublicService {
       where: { orderNumber: numero },
       include: {
         customer: { select: { phone: true, altPhone: true, documentId: true } },
-        equipment: { select: { type: true, brand: true, model: true } },
+        equipment: {
+          select: { type: true, brand: true, model: true, serialNumber: true },
+        },
         notes: {
           where: { visibility: NoteVisibility.CUSTOMER, deletedAt: null },
           orderBy: { createdAt: 'desc' },
@@ -293,7 +298,7 @@ export class PublicService {
    * costos del taller, márgenes, el técnico asignado, la clave de
    * desbloqueo y los datos de otros clientes.
    */
-  private presentForCustomer(orden: {
+  private async presentForCustomer(orden: {
     orderNumber: string;
     status: OrderStatus;
     serviceKind: string;
@@ -304,6 +309,9 @@ export class PublicService {
     intakeAccessories: unknown;
     intakeCondition: string | null;
     customerNotes: string | null;
+    laborCost: Prisma.Decimal;
+    partsCost: Prisma.Decimal;
+    discount: Prisma.Decimal;
     totalCost: Prisma.Decimal;
     currency: string;
     isPaid: boolean;
@@ -313,7 +321,12 @@ export class PublicService {
     completedAt: Date | null;
     deliveredAt: Date | null;
     cancelledAt: Date | null;
-    equipment: { type: string; brand: string | null; model: string | null } | null;
+    equipment: {
+      type: string;
+      brand: string | null;
+      model: string | null;
+      serialNumber: string | null;
+    } | null;
     notes: Array<{ body: string; createdAt: Date }>;
     evidences: Array<{
       kind: string;
@@ -347,8 +360,15 @@ export class PublicService {
       equipment: orden.equipment
         ? {
             type: orden.equipment.type,
+            typeLabel: ETIQUETAS_EQUIPO[orden.equipment.type] ?? orden.equipment.type,
+            brand: orden.equipment.brand,
+            model: orden.equipment.model,
+            // El cliente reconoce su equipo por el serial: es el dato
+            // que permite verificar que se le devuelve el mismo que dejó.
+            serialNumber: orden.equipment.serialNumber,
             label:
               [orden.equipment.brand, orden.equipment.model].filter(Boolean).join(' ') ||
+              ETIQUETAS_EQUIPO[orden.equipment.type] ||
               orden.equipment.type,
           }
         : null,
@@ -364,6 +384,12 @@ export class PublicService {
       solution: orden.solution,
       recommendations: orden.recommendations,
 
+      // Desglose del cobro. El taller no es responsable de IVA, así que
+      // no hay línea de impuesto: lo que se suma es mano de obra más
+      // repuestos, menos el descuento aplicado.
+      laborCost: this.money.toNumber(orden.laborCost),
+      partsCost: this.money.toNumber(orden.partsCost),
+      discount: this.money.toNumber(orden.discount),
       total: this.money.toNumber(orden.totalCost),
       currency: orden.currency,
       isPaid: orden.isPaid,
@@ -404,7 +430,22 @@ export class PublicService {
 
       companyName: this.config.get<string>('company.name', ''),
       companyPhone: this.config.get<string>('company.phone', ''),
+      companyAddress: this.config.get<string>('company.address', ''),
+      // WhatsApp y horario se editan desde el panel: cambian más a
+      // menudo que el resto de datos de la empresa, que viven en el
+      // entorno del servidor y exigen un despliegue.
+      companyWhatsapp: await this.ajustePublico('taller.whatsapp'),
+      companySchedule: await this.ajustePublico('taller.horarios'),
     };
+  }
+
+  /** Texto de un ajuste marcado como público; cadena vacía si no está. */
+  private async ajustePublico(key: string): Promise<string> {
+    const ajuste = await this.prisma.setting.findUnique({ where: { key } });
+
+    if (!ajuste || !ajuste.isPublic) return '';
+
+    return typeof ajuste.value === 'string' ? ajuste.value : '';
   }
 
   /**

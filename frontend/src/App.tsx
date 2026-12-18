@@ -87,6 +87,9 @@ const HelpPage = lazy(() =>
 const SettingsPage = lazy(() =>
   import('@/pages/settings/settings-page').then((m) => ({ default: m.SettingsPage })),
 );
+const NumberingPage = lazy(() =>
+  import('@/pages/settings/numbering-page').then((m) => ({ default: m.NumberingPage })),
+);
 const TemplatesPage = lazy(() =>
   import('@/pages/settings/templates-page').then((m) => ({ default: m.TemplatesPage })),
 );
@@ -188,6 +191,7 @@ export function App() {
             <Route path="/auditoria" element={<AuditPage />} />
             <Route path="/errores" element={<ErrorLogsPage />} />
             <Route path="/configuracion" element={<SettingsPage />} />
+            <Route path="/configuracion/numeracion" element={<NumberingPage />} />
             <Route path="/configuracion/plantillas" element={<TemplatesPage />} />
             <Route path="/configuracion/respaldo" element={<BackupPage />} />
             <Route path="/tablero" element={<BoardScreenPage embedded />} />

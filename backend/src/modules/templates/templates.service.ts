@@ -15,6 +15,7 @@ import type { AuthenticatedUser } from '../../common/decorators';
 import { AuditService } from '../audit/audit.service';
 import { MailService } from '../mail/mail.service';
 import {
+  ETIQUETAS_EQUIPO,
   ETIQUETAS_ESTADO,
   ETIQUETAS_PRIORIDAD,
   ETIQUETAS_TIPO_SERVICIO,
@@ -48,21 +49,6 @@ const ETIQUETAS_PAGO: Record<string, string> = {
   CARD: 'Tarjeta',
   CREDIT: 'Crédito',
   MIXED: 'Mixto',
-  OTHER: 'Otro',
-};
-
-const ETIQUETAS_EQUIPO: Record<string, string> = {
-  LAPTOP: 'Portátil',
-  DESKTOP: 'Equipo de escritorio',
-  ALL_IN_ONE: 'Todo en uno',
-  SERVER: 'Servidor',
-  PRINTER: 'Impresora',
-  MONITOR: 'Monitor',
-  PHONE: 'Teléfono',
-  TABLET: 'Tableta',
-  CONSOLE: 'Consola',
-  NETWORK_DEVICE: 'Equipo de red',
-  PERIPHERAL: 'Periférico',
   OTHER: 'Otro',
 };
 

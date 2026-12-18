@@ -123,6 +123,7 @@ export const queryKeys = {
   },
   board: ['board'] as const,
   settings: ['settings'] as const,
+  numbering: ['numbering'] as const,
   branding: ['branding'] as const,
   maintenance: ['maintenance', 'summary'] as const,
 };

@@ -1,4 +1,10 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  type OnModuleInit,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
 
@@ -62,6 +68,19 @@ export const AJUSTES_POR_DEFECTO: Array<{
     isPublic: true,
   },
   {
+    key: 'taller.whatsapp',
+    value: '',
+    description:
+      'Número de WhatsApp del taller que se ofrece al cliente en el seguimiento',
+    isPublic: true,
+  },
+  {
+    key: 'taller.horarios',
+    value: '',
+    description: 'Horario de atención que se muestra al cliente en el seguimiento',
+    isPublic: true,
+  },
+  {
     key: 'ordenes.diasPromesaPorDefecto',
     value: 3,
     description: 'Días que se suman por defecto a la fecha prometida de entrega',
@@ -83,13 +102,35 @@ export type LogoSlot = keyof typeof CLAVES_LOGO;
  * sesión, porque alimentan el tablero y la página de seguimiento.
  */
 @Injectable()
-export class SettingsService {
+export class SettingsService implements OnModuleInit {
+  private readonly logger = new Logger(SettingsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly config: ConfigService,
     private readonly files: FilesService,
   ) {}
+
+  /**
+   * Los ajustes de fábrica se aseguran al arrancar: una instalación que
+   * ya existía gana los que se hayan añadido después sin volver a
+   * ejecutar la semilla. Un fallo aquí no debe impedir el arranque.
+   */
+  async onModuleInit(): Promise<void> {
+    try {
+      const creados = await this.ensureDefaults();
+      if (creados > 0) {
+        this.logger.log(`${creados} ajuste(s) de fábrica creado(s)`);
+      }
+    } catch (error) {
+      this.logger.warn(
+        `No se pudieron asegurar los ajustes de fábrica: ${
+          error instanceof Error ? error.message : error
+        }`,
+      );
+    }
+  }
 
   async findAll() {
     const ajustes = await this.prisma.setting.findMany({ orderBy: { key: 'asc' } });

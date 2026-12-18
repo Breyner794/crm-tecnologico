@@ -6,6 +6,7 @@ import {
   ChevronRight,
   DatabaseBackup,
   FileText,
+  Hash,
   Info,
   RefreshCw,
   Save,
@@ -18,7 +19,6 @@ import { queryKeys } from '@/lib/query-client';
 import { formatDateTime } from '@/lib/utils';
 import { PageHeader } from '@/components/shared/page-header';
 import { SectionLoader } from '@/components/shared/full-page-loader';
-import { TagPrefixesCard } from '@/components/settings/tag-prefixes-card';
 import { BrandingCard } from '@/components/settings/branding-card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -247,6 +247,31 @@ export function SettingsPage() {
 
       <BrandingCard />
 
+      {/* ================= Numeración ================= */}
+
+      <Card>
+        <CardContent className="p-0">
+          <Link
+            to="/configuracion/numeracion"
+            className="flex items-center gap-3 p-4 transition-colors hover:bg-accent/50"
+          >
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+              <Hash className="size-4 text-primary" />
+            </div>
+
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <p className="text-sm font-medium">Numeración y etiquetas</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Cómo se nombran las órdenes, los clientes, las ventas y las garantías, y
+                los consecutivos de la etiqueta que se pega al equipo.
+              </p>
+            </div>
+
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+          </Link>
+        </CardContent>
+      </Card>
+
       {/* ================= Plantillas ================= */}
 
       <Card>
@@ -272,10 +297,6 @@ export function SettingsPage() {
           </Link>
         </CardContent>
       </Card>
-
-      {/* ================= Etiqueta interna ================= */}
-
-      <TagPrefixesCard />
 
       {/* ================= Mantenimiento ================= */}
 

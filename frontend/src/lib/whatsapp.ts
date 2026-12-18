@@ -64,6 +64,41 @@ export function normalizarTelefono(
 }
 
 /**
+ * El número tal como se lee en voz alta aquí: sin el indicativo de país
+ * y agrupado de tres en tres.
+ *
+ * El `+57` sobra en pantalla —quien lee la página está en Colombia y
+ * marca el número local—, pero sigue haciendo falta en el enlace
+ * `tel:` y en el de WhatsApp, así que solo se quita de la vista.
+ */
+export function formatearTelefonoLocal(
+  telefono: string | null | undefined,
+  indicativoPorDefecto: string = INDICATIVO_POR_DEFECTO,
+): string {
+  if (!telefono) return '';
+
+  const normalizado = normalizarTelefono(telefono, indicativoPorDefecto);
+
+  // Si no se pudo normalizar se devuelve lo que haya escrito el taller:
+  // un fijo corto o una extensión siguen siendo útiles en pantalla.
+  if (!normalizado) return telefono.trim();
+
+  const local = normalizado.startsWith(indicativoPorDefecto)
+    ? normalizado.slice(indicativoPorDefecto.length)
+    : normalizado;
+
+  if (local.length === 10) {
+    return `${local.slice(0, 3)} ${local.slice(3, 6)} ${local.slice(6)}`;
+  }
+
+  if (local.length === 7) {
+    return `${local.slice(0, 3)} ${local.slice(3)}`;
+  }
+
+  return local;
+}
+
+/**
  * Si conviene mostrar el botón de WhatsApp para este número. Es una
  * heurística: sólo descarta lo que con seguridad no abre un chat.
  */
@@ -125,8 +160,7 @@ export interface DatosTaller {
 }
 
 /** Nombre del taller cuando todavía no llegó la configuración. */
-export const NOMBRE_TALLER_POR_DEFECTO: string =
-  import.meta.env.VITE_APP_NAME ?? 'CRM Tecnológico';
+export const NOMBRE_TALLER_POR_DEFECTO: string = import.meta.env.VITE_APP_NAME ?? '4Tech';
 
 export const TALLER_POR_DEFECTO: DatosTaller = { nombre: NOMBRE_TALLER_POR_DEFECTO };
 

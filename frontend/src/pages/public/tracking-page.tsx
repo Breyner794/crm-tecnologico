@@ -3,8 +3,11 @@ import { useParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   AlertCircle,
+  CalendarClock,
   CheckCircle2,
   Clock,
+  MapPin,
+  MessageCircle,
   Package,
   Phone,
   Search,
@@ -14,6 +17,8 @@ import {
 
 import { publicApi } from '@/api';
 import { cn, formatDate, formatDateTime, formatMoney } from '@/lib/utils';
+import { enlaceWhatsApp, formatearTelefonoLocal } from '@/lib/whatsapp';
+import { useBranding, useFavicon } from '@/hooks/use-branding';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -163,13 +168,28 @@ function Marco({
   children: React.ReactNode;
   companyName?: string;
 }) {
+  // El logo del taller se lee de la ruta pública: esta pantalla no tiene
+  // sesión y el cliente debe reconocer de quién es la página antes de
+  // leer nada más.
+  const { logoSidebar, favicon } = useBranding();
+  useFavicon(favicon);
+
   return (
     <div className="min-h-screen bg-muted/30">
       <header className="border-b bg-background">
-        <div className="mx-auto flex h-14 max-w-3xl items-center gap-2.5 px-4">
-          <div className="flex size-8 items-center justify-center rounded-lg bg-primary">
-            <Wrench className="size-4 text-primary-foreground" />
-          </div>
+        <div className="mx-auto flex h-16 max-w-3xl items-center gap-3 px-4">
+          {logoSidebar ? (
+            <img
+              src={logoSidebar}
+              alt={companyName ?? 'Logotipo del taller'}
+              className="h-9 w-auto max-w-[180px] object-contain"
+            />
+          ) : (
+            <div className="flex size-8 items-center justify-center rounded-lg bg-primary">
+              <Wrench className="size-4 text-primary-foreground" />
+            </div>
+          )}
+
           <span className="text-sm font-semibold">
             {companyName ?? 'Seguimiento de tu equipo'}
           </span>
@@ -269,6 +289,10 @@ function SeguimientoDetalle({
   const cancelado = datos.status === 'CANCELLED';
   const accesorios = (datos.intakeAccessories ?? []) as IntakeAccessory[];
 
+  // El taller no es responsable de IVA: el total es mano de obra más
+  // repuestos, menos el descuento. No hay línea de impuesto.
+  const hayDesglose = datos.laborCost > 0 || datos.partsCost > 0 || datos.discount > 0;
+
   return (
     <>
       {/* ================= Estado actual ================= */}
@@ -311,21 +335,60 @@ function SeguimientoDetalle({
             </div>
           )}
 
+          {/*
+            Equipo y fechas se separan a propósito: antes compartían una
+            misma rejilla y el cliente tenía que distinguir «qué dejé» de
+            «cuándo» leyendo etiqueta por etiqueta.
+          */}
+
+          {datos.equipment && (
+            <>
+              <Separator />
+
+              <div className="space-y-2">
+                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  Tu equipo
+                </p>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Dato label="Tipo">{datos.equipment.typeLabel}</Dato>
+
+                  {(datos.equipment.brand || datos.equipment.model) && (
+                    <Dato label="Marca y modelo">
+                      {[datos.equipment.brand, datos.equipment.model]
+                        .filter(Boolean)
+                        .join(' ')}
+                    </Dato>
+                  )}
+
+                  {datos.equipment.serialNumber && (
+                    <Dato label="Número de serie">
+                      <span className="font-mono">{datos.equipment.serialNumber}</span>
+                    </Dato>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+
           <Separator />
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            {datos.equipment && (
-              <Dato label="Equipo">{datos.equipment.label}</Dato>
-            )}
-            <Dato label="Recibido">{formatDate(datos.receivedAt)}</Dato>
+          <div className="space-y-2">
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              Fechas
+            </p>
 
-            {datos.promisedAt && !entregado && (
-              <Dato label="Entrega estimada">{formatDate(datos.promisedAt)}</Dato>
-            )}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Dato label="Recepción registrada">{formatDateTime(datos.receivedAt)}</Dato>
 
-            {datos.deliveredAt && (
-              <Dato label="Entregado">{formatDateTime(datos.deliveredAt)}</Dato>
-            )}
+              {datos.promisedAt && !entregado && (
+                <Dato label="Entrega estimada">{formatDateTime(datos.promisedAt)}</Dato>
+              )}
+
+              {datos.deliveredAt && (
+                <Dato label="Entregado">{formatDateTime(datos.deliveredAt)}</Dato>
+              )}
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -406,9 +469,7 @@ function SeguimientoDetalle({
           </CardHeader>
 
           <CardContent className="space-y-4">
-            {datos.solution && (
-              <Dato label="Trabajo realizado">{datos.solution}</Dato>
-            )}
+            {datos.solution && <Dato label="Trabajo realizado">{datos.solution}</Dato>}
 
             {datos.recommendations && (
               <>
@@ -489,8 +550,8 @@ function SeguimientoDetalle({
 
                 {parte.hasWarranty && parte.warrantyMonths > 0 ? (
                   <Badge variant="success" className="shrink-0">
-                    {parte.warrantyMonths} {parte.warrantyMonths === 1 ? 'mes' : 'meses'} de
-                    garantía
+                    {parte.warrantyMonths} {parte.warrantyMonths === 1 ? 'mes' : 'meses'}{' '}
+                    de garantía
                   </Badge>
                 ) : (
                   <Badge variant="secondary" className="shrink-0">
@@ -545,12 +606,12 @@ function SeguimientoDetalle({
         </CardHeader>
 
         <CardContent className="space-y-4">
-          <Dato label="Falla que reportaste">{datos.reportedProblem}</Dato>
+          <Dato label="Motivo de ingreso">{datos.reportedProblem}</Dato>
 
           {datos.intakeCondition && (
             <>
               <Separator />
-              <Dato label="Estado del equipo al recibirlo">{datos.intakeCondition}</Dato>
+              <Dato label="Estado físico al recibirlo">{datos.intakeCondition}</Dato>
             </>
           )}
 
@@ -559,7 +620,7 @@ function SeguimientoDetalle({
               <Separator />
               <div className="space-y-1">
                 <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  Accesorios que entregaste
+                  Accesorios recibidos
                 </p>
                 <ul className="space-y-0.5 text-sm">
                   {accesorios.map((accesorio, indice) => (
@@ -584,65 +645,227 @@ function SeguimientoDetalle({
         </CardContent>
       </Card>
 
-      {/* ================= Total ================= */}
+      {/* ================= Cobro ================= */}
 
       {datos.total > 0 && (
         <Card>
-          <CardContent className="flex items-center justify-between gap-3 p-5">
-            <div>
-              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                Total del servicio
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {datos.isPaid ? 'Pagado' : 'Pendiente de pago al retirar'}
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Cobro del servicio</CardTitle>
+          </CardHeader>
+
+          <CardContent className="space-y-2.5">
+            {/*
+              El desglose solo aparece si el taller lo cargó separado. Con
+              un único importe sin repartir, mostrar «Mano de obra: 0» no
+              informa de nada y da la impresión de que falta algo.
+            */}
+            {hayDesglose && (
+              <>
+                {datos.laborCost > 0 && (
+                  <LineaCobro
+                    label="Mano de obra"
+                    valor={formatMoney(datos.laborCost, datos.currency)}
+                  />
+                )}
+
+                {datos.partsCost > 0 && (
+                  <LineaCobro
+                    label="Repuestos y componentes"
+                    valor={formatMoney(datos.partsCost, datos.currency)}
+                  />
+                )}
+
+                {datos.discount > 0 && (
+                  <LineaCobro
+                    label="Descuento"
+                    valor={`− ${formatMoney(datos.discount, datos.currency)}`}
+                    destacado
+                  />
+                )}
+
+                <Separator />
+              </>
+            )}
+
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium">Total</p>
+                <p className="text-xs text-muted-foreground">
+                  {datos.isPaid ? 'Pagado' : 'Pendiente de pago al retirar'}
+                </p>
+              </div>
+
+              <p className="font-mono text-xl font-semibold tabular-nums">
+                {formatMoney(datos.total, datos.currency)}
               </p>
             </div>
-
-            <p className="font-mono text-xl font-semibold tabular-nums">
-              {formatMoney(datos.total, datos.currency)}
-            </p>
           </CardContent>
         </Card>
       )}
 
-      {/* ================= Pie ================= */}
+      {/* ================= Contacto ================= */}
 
-      <Card className="bg-muted/40">
-        <CardContent className="space-y-3 p-5">
-          {datos.companyPhone && (
-            <div className="flex items-center gap-2.5 text-sm">
-              <Phone className="size-4 shrink-0 text-muted-foreground" />
-              <span>
-                ¿Dudas? Llámanos al{' '}
-                <a
-                  href={`tel:${datos.companyPhone}`}
-                  className="font-medium underline-offset-4 hover:underline"
-                >
-                  {datos.companyPhone}
-                </a>{' '}
-                y menciona tu número de orden.
-              </span>
-            </div>
-          )}
+      <Contacto
+        datos={datos}
+        onNuevaConsulta={onNuevaConsulta}
+        permitirNuevaConsulta={permitirNuevaConsulta}
+      />
+    </>
+  );
+}
 
-          {datos.serviceWarrantyDays > 0 && (
-            <div className="flex items-start gap-2.5 text-sm">
-              <Clock className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-              <span className="leading-relaxed text-muted-foreground">
-                El trabajo realizado tiene {datos.serviceWarrantyDays} días de garantía
-                desde la entrega, sobre la falla descrita en esta orden.
-              </span>
-            </div>
-          )}
+// =====================================================================
 
-          {permitirNuevaConsulta && (
+/**
+ * Cómo hablar con el taller.
+ *
+ * Antes era una línea gris al pie, al mismo nivel que el aviso de
+ * garantía. Pero es la acción que de verdad busca quien entra con una
+ * duda, así que va con sus propios botones: WhatsApp primero, que es
+ * por donde escribe la gente, y la llamada al lado. El número se
+ * muestra sin el indicativo de país —en pantalla sobra— pero el enlace
+ * sí lo lleva, que es lo que hace que la llamada y el chat funcionen.
+ */
+function Contacto({
+  datos,
+  onNuevaConsulta,
+  permitirNuevaConsulta,
+}: {
+  datos: TrackingResult;
+  onNuevaConsulta: () => void;
+  permitirNuevaConsulta: boolean;
+}) {
+  const whatsapp = datos.companyWhatsapp || datos.companyPhone;
+
+  const enlaceChat = enlaceWhatsApp(
+    whatsapp,
+    `Hola, les escribo por la orden ${datos.orderNumber}.`,
+  );
+
+  const telefonoVisible = formatearTelefonoLocal(datos.companyPhone);
+  const whatsappVisible = formatearTelefonoLocal(whatsapp);
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base">¿Tienes dudas?</CardTitle>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          Escríbenos o llámanos mencionando tu número de orden{' '}
+          <span className="font-mono font-medium text-foreground">
+            {datos.orderNumber}
+          </span>
+          .
+        </p>
+      </CardHeader>
+
+      <CardContent className="space-y-4">
+        {(enlaceChat || datos.companyPhone) && (
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {enlaceChat && (
+              <a
+                href={enlaceChat}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-3 rounded-lg border border-emerald-500/40 bg-emerald-500/[0.06] p-3 transition-colors hover:bg-emerald-500/[0.12]"
+              >
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15">
+                  <MessageCircle className="size-4 text-emerald-600 dark:text-emerald-400" />
+                </div>
+
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">Escribir por WhatsApp</p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {whatsappVisible}
+                  </p>
+                </div>
+              </a>
+            )}
+
+            {datos.companyPhone && (
+              <a
+                href={`tel:${datos.companyPhone}`}
+                className="flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-accent/50"
+              >
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+                  <Phone className="size-4 text-primary" />
+                </div>
+
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">Llamar al taller</p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {telefonoVisible}
+                  </p>
+                </div>
+              </a>
+            )}
+          </div>
+        )}
+
+        {(datos.companySchedule || datos.companyAddress) && (
+          <div className="space-y-2.5 rounded-md bg-muted/60 p-3">
+            {datos.companySchedule && (
+              <div className="flex items-start gap-2.5 text-sm">
+                <CalendarClock className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                <span className="whitespace-pre-wrap leading-relaxed">
+                  {datos.companySchedule}
+                </span>
+              </div>
+            )}
+
+            {datos.companyAddress && (
+              <div className="flex items-start gap-2.5 text-sm">
+                <MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                <span className="leading-relaxed">{datos.companyAddress}</span>
+              </div>
+            )}
+          </div>
+        )}
+
+        {datos.serviceWarrantyDays > 0 && (
+          <div className="flex items-start gap-2.5">
+            <Clock className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              El trabajo realizado tiene {datos.serviceWarrantyDays} días de garantía
+              desde la entrega, sobre la falla descrita en esta orden.
+            </p>
+          </div>
+        )}
+
+        {permitirNuevaConsulta && (
+          <>
+            <Separator />
             <Button variant="outline" size="sm" onClick={onNuevaConsulta}>
               Consultar otra orden
             </Button>
-          )}
-        </CardContent>
-      </Card>
-    </>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Una línea del desglose del cobro. */
+function LineaCobro({
+  label,
+  valor,
+  destacado,
+}: {
+  label: string;
+  valor: string;
+  destacado?: boolean;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 text-sm">
+      <span className="text-muted-foreground">{label}</span>
+      <span
+        className={cn(
+          'font-mono tabular-nums',
+          destacado && 'text-emerald-600 dark:text-emerald-400',
+        )}
+      >
+        {valor}
+      </span>
+    </div>
   );
 }
 

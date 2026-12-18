@@ -4,7 +4,7 @@ import { Wrench } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth-store';
 import { useBranding } from '@/hooks/use-branding';
 
-const NOMBRE_APP = import.meta.env.VITE_APP_NAME ?? 'CRM Tecnológico';
+const NOMBRE_APP = import.meta.env.VITE_APP_NAME ?? '4Tech';
 
 /**
  * Marco de las pantallas de acceso.

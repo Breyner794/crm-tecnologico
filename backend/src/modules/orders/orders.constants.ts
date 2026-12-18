@@ -21,7 +21,7 @@ export const ETIQUETAS_ESTADO: Record<OrderStatus, string> = {
  * internos del taller.
  */
 export const ETIQUETAS_ESTADO_PUBLICAS: Record<OrderStatus, string> = {
-  PENDING: 'Recibido, en cola de revisión',
+  PENDING: 'Recepción registrada — en espera de diagnóstico',
   DIAGNOSING: 'En revisión técnica',
   QUOTING_PARTS: 'Cotizando los componentes necesarios',
   WAITING_APPROVAL: 'Esperando tu aprobación del presupuesto',
@@ -32,6 +32,25 @@ export const ETIQUETAS_ESTADO_PUBLICAS: Record<OrderStatus, string> = {
   COMPLETED: 'Listo para retirar',
   DELIVERED: 'Entregado',
   CANCELLED: 'Cancelado',
+};
+
+/**
+ * Nombre legible del tipo de equipo. Vive aquí porque lo usan tanto los
+ * documentos y correos como la página pública de seguimiento.
+ */
+export const ETIQUETAS_EQUIPO: Record<string, string> = {
+  LAPTOP: 'Portátil',
+  DESKTOP: 'Equipo de escritorio',
+  ALL_IN_ONE: 'Todo en uno',
+  SERVER: 'Servidor',
+  PRINTER: 'Impresora',
+  MONITOR: 'Monitor',
+  PHONE: 'Teléfono',
+  TABLET: 'Tableta',
+  CONSOLE: 'Consola',
+  NETWORK_DEVICE: 'Equipo de red',
+  PERIPHERAL: 'Periférico',
+  OTHER: 'Otro',
 };
 
 /**

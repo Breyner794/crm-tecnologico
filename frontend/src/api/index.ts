@@ -53,6 +53,8 @@ import type {
   Session,
   LogoResult,
   LogoSlot,
+  NumberingEntry,
+  NumberingSeries,
   SettingsResponse,
   StaffPerformance,
   StockMovement,
@@ -138,7 +140,10 @@ export const usersApi = {
   update: (id: string, body: Query) => patch<User>(`/usuarios/${id}`, body),
 
   resetPassword: (id: string, newPassword: string, revokeSessions = true) =>
-    post<{ message: string }>(`/usuarios/${id}/password`, { newPassword, revokeSessions }),
+    post<{ message: string }>(`/usuarios/${id}/password`, {
+      newPassword,
+      revokeSessions,
+    }),
 
   unlock: (id: string) => post<{ message: string }>(`/usuarios/${id}/desbloquear`, {}),
 
@@ -538,6 +543,19 @@ export const settingsApi = {
 };
 
 /**
+ * Consecutivos del taller. Cambiar un formato no renumera lo ya
+ * emitido: rige a partir del siguiente registro.
+ */
+export const numberingApi = {
+  list: () => get<NumberingEntry[]>('/numeracion'),
+
+  update: (serie: NumberingSeries, body: Query) =>
+    put<NumberingEntry>(`/numeracion/${serie}`, body),
+
+  reset: (serie: NumberingSeries) => del<NumberingEntry[]>(`/numeracion/${serie}`),
+};
+
+/**
  * Plantillas de los textos que el taller envía o imprime. Se
  * identifican por su clave legible (`orden.recepcion`), no por el id.
  */
@@ -577,7 +595,10 @@ export const searchApi = {
     get<GlobalSearchResult>('/busqueda', { q: term, limit }),
 
   reindex: () =>
-    post<{ customers: number; orders: number; inventory: number }>('/busqueda/reindexar', {}),
+    post<{ customers: number; orders: number; inventory: number }>(
+      '/busqueda/reindexar',
+      {},
+    ),
 };
 
 // ---------------------------------------------------------------------
