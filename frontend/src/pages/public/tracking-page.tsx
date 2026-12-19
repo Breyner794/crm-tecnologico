@@ -825,7 +825,7 @@ function Contacto({
           ¿Tienes dudas?
         </CardTitle>
         <p className="text-xs leading-relaxed text-muted-foreground">
-          Escríbenos o llámanos mencionando tu número de orden{' '}
+          Escríbenos o llámanos mencionando el número de orden{' '}
           <span className="font-mono font-medium text-foreground">
             {datos.orderNumber}
           </span>
