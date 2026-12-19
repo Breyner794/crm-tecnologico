@@ -13,6 +13,8 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  UserRoundStar,
+  Wallet,
   Wrench,
 } from 'lucide-react';
 
@@ -665,7 +667,10 @@ function SeguimientoDetalle({
 
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">Registro de recepción</CardTitle>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <UserRoundStar className="size-4" />
+            Registro de recepción
+          </CardTitle>
         </CardHeader>
 
         <CardContent className="space-y-4">
@@ -713,7 +718,10 @@ function SeguimientoDetalle({
       {datos.total > 0 && (
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">Costo del servicio</CardTitle>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Wallet className="size-4" />
+              Costo del servicio
+            </CardTitle>
           </CardHeader>
 
           <CardContent className="space-y-2.5">
