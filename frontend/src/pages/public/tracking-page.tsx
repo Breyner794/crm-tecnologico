@@ -11,6 +11,7 @@ import {
   Package,
   Phone,
   Search,
+  Settings,
   ShieldCheck,
   Wrench,
 } from 'lucide-react';
@@ -352,7 +353,7 @@ function SeguimientoDetalle({
 
               <div className="space-y-2">
                 <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  Tu equipo
+                  FICHA DEL EQUIPO
                 </p>
 
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -410,7 +411,7 @@ function SeguimientoDetalle({
       {datos.timeline.length > 0 && (
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">Avance de tu orden</CardTitle>
+            <CardTitle className="text-base">Historial del estado</CardTitle>
           </CardHeader>
 
           <CardContent>
@@ -477,7 +478,10 @@ function SeguimientoDetalle({
       {(datos.solution || datos.recommendations) && (
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">Qué se hizo con tu equipo</CardTitle>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Settings className="size-4" />
+              Informe Técnico
+            </CardTitle>
           </CardHeader>
 
           <CardContent className="space-y-4">
@@ -623,7 +627,7 @@ function SeguimientoDetalle({
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-base">
               <ShieldCheck className="size-4" />
-              Tus garantías
+              Garantías
             </CardTitle>
           </CardHeader>
 
@@ -661,7 +665,7 @@ function SeguimientoDetalle({
 
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">Lo que registramos al recibirlo</CardTitle>
+          <CardTitle className="text-base">Registro de recepción</CardTitle>
         </CardHeader>
 
         <CardContent className="space-y-4">
@@ -709,7 +713,7 @@ function SeguimientoDetalle({
       {datos.total > 0 && (
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">Cobro del servicio</CardTitle>
+            <CardTitle className="text-base">Costo del servicio</CardTitle>
           </CardHeader>
 
           <CardContent className="space-y-2.5">
@@ -729,7 +733,7 @@ function SeguimientoDetalle({
 
                 {datos.partsCost > 0 && (
                   <LineaCobro
-                    label="Repuestos y componentes"
+                    label="Repuestos y/o componentes"
                     valor={formatMoney(datos.partsCost, datos.currency)}
                   />
                 )}
@@ -748,7 +752,7 @@ function SeguimientoDetalle({
 
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-sm font-medium">Total</p>
+                <p className="text-sm font-medium">Total a pagar</p>
                 <p className="text-xs text-muted-foreground">
                   {datos.isPaid ? 'Pagado' : 'Pendiente de pago al retirar'}
                 </p>
