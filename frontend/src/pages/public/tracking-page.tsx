@@ -13,6 +13,7 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  UserRoundQuestionMark,
   UserRoundStar,
   Wallet,
   Wrench,
@@ -819,7 +820,10 @@ function Contacto({
   return (
     <Card>
       <CardHeader className="pb-3">
-        <CardTitle className="text-base">¿Tienes dudas?</CardTitle>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <UserRoundQuestionMark className="size-4" />
+          ¿Tienes dudas?
+        </CardTitle>
         <p className="text-xs leading-relaxed text-muted-foreground">
           Escríbenos o llámanos mencionando tu número de orden{' '}
           <span className="font-mono font-medium text-foreground">
