@@ -918,6 +918,10 @@ export interface TrackingResult {
     condition: ItemCondition;
     hasWarranty: boolean;
     warrantyMonths: number;
+    /** Precio de una unidad, el que se le cobra al cliente. */
+    unitPrice: number;
+    /** Lo que suma la línea: precio por cantidad. */
+    lineTotal: number;
   }>;
   warranties: Array<{
     code: string;

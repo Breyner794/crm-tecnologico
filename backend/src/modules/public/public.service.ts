@@ -80,6 +80,10 @@ export class PublicService {
             condition: true,
             hasWarranty: true,
             warrantyMonths: true,
+            // El precio que se le cobra, nunca `unitCost`: ese es lo
+            // que le costó al taller y no sale de aquí.
+            unitPrice: true,
+            lineTotal: true,
           },
         },
         warranties: {
@@ -147,6 +151,10 @@ export class PublicService {
             condition: true,
             hasWarranty: true,
             warrantyMonths: true,
+            // El precio que se le cobra, nunca `unitCost`: ese es lo
+            // que le costó al taller y no sale de aquí.
+            unitPrice: true,
+            lineTotal: true,
           },
         },
         warranties: {
@@ -341,6 +349,8 @@ export class PublicService {
       condition: string;
       hasWarranty: boolean;
       warrantyMonths: number;
+      unitPrice: Prisma.Decimal;
+      lineTotal: Prisma.Decimal;
     }>;
     warranties: Array<{
       code: string;
@@ -416,6 +426,8 @@ export class PublicService {
         condition: p.condition,
         hasWarranty: p.hasWarranty,
         warrantyMonths: p.warrantyMonths,
+        unitPrice: this.money.toNumber(p.unitPrice),
+        lineTotal: this.money.toNumber(p.lineTotal),
       })),
 
       warranties: orden.warranties.map((w) => ({

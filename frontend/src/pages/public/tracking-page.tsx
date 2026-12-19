@@ -293,6 +293,11 @@ function SeguimientoDetalle({
   // repuestos, menos el descuento. No hay línea de impuesto.
   const hayDesglose = datos.laborCost > 0 || datos.partsCost > 0 || datos.discount > 0;
 
+  const totalComponentes = datos.installedParts.reduce(
+    (suma, parte) => suma + parte.lineTotal,
+    0,
+  );
+
   return (
     <>
       {/* ================= Estado actual ================= */}
@@ -541,32 +546,65 @@ function SeguimientoDetalle({
             </CardTitle>
           </CardHeader>
 
-          <CardContent className="space-y-2.5">
+          <CardContent className="space-y-3">
             {datos.installedParts.map((parte, indice) => (
               <div
                 key={indice}
-                className="flex items-start justify-between gap-3 border-b pb-2.5 last:border-0 last:pb-0"
+                className="flex items-start justify-between gap-3 border-b pb-3 last:border-0 last:pb-0"
               >
-                <div className="min-w-0">
+                <div className="min-w-0 space-y-0.5">
                   <p className="text-sm font-medium">{parte.description}</p>
+
                   <p className="text-xs text-muted-foreground">
-                    Cantidad: {parte.quantity}
+                    {/*
+                      Con más de una unidad se escribe la cuenta entera
+                      —«2 × $30.000»— en lugar de solo el total: si no,
+                      el cliente ve una cifra que no cuadra con el
+                      precio que le dijeron por pieza, y eso acaba en
+                      una llamada al taller.
+                    */}
+                    {parte.quantity > 1
+                      ? `${parte.quantity} × ${formatMoney(parte.unitPrice, datos.currency)}`
+                      : `Cantidad: ${parte.quantity}`}
                     {parte.condition !== 'NEW' && ' · pieza de segunda mano'}
                   </p>
                 </div>
 
-                {parte.hasWarranty && parte.warrantyMonths > 0 ? (
-                  <Badge variant="success" className="shrink-0">
-                    {parte.warrantyMonths} {parte.warrantyMonths === 1 ? 'mes' : 'meses'}{' '}
-                    de garantía
-                  </Badge>
-                ) : (
-                  <Badge variant="secondary" className="shrink-0">
-                    Sin garantía
-                  </Badge>
-                )}
+                <div className="flex shrink-0 flex-col items-end gap-1.5">
+                  <p className="font-mono text-sm font-medium tabular-nums">
+                    {parte.lineTotal > 0
+                      ? formatMoney(parte.lineTotal, datos.currency)
+                      : 'Sin cargo'}
+                  </p>
+
+                  {parte.hasWarranty && parte.warrantyMonths > 0 ? (
+                    <Badge variant="success">
+                      {parte.warrantyMonths}{' '}
+                      {parte.warrantyMonths === 1 ? 'mes' : 'meses'} de garantía
+                    </Badge>
+                  ) : (
+                    <Badge variant="secondary">Sin garantía</Badge>
+                  )}
+                </div>
               </div>
             ))}
+
+            {/*
+              El total de los componentes se repite aquí porque es la
+              suma de lo que el cliente acaba de leer línea a línea: sin
+              él hay que sumarlo a mano para comprobar que cuadra con el
+              desglose del cobro.
+            */}
+            {totalComponentes > 0 && (
+              <div className="flex items-center justify-between gap-3 pt-1">
+                <span className="text-sm text-muted-foreground">
+                  Total en componentes
+                </span>
+                <span className="font-mono text-sm font-semibold tabular-nums">
+                  {formatMoney(totalComponentes, datos.currency)}
+                </span>
+              </div>
+            )}
           </CardContent>
         </Card>
       )}
