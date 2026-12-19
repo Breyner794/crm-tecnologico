@@ -552,22 +552,31 @@ function SeguimientoDetalle({
                 key={indice}
                 className="flex items-start justify-between gap-3 border-b pb-3 last:border-0 last:pb-0"
               >
-                <div className="min-w-0 space-y-0.5">
+                <div className="min-w-0 space-y-1.5">
                   <p className="text-sm font-medium">{parte.description}</p>
 
-                  <p className="text-xs text-muted-foreground">
+                  <div className="flex flex-wrap items-center gap-2">
                     {/*
-                      Con más de una unidad se escribe la cuenta entera
-                      —«2 × $30.000»— en lugar de solo el total: si no,
-                      el cliente ve una cifra que no cuadra con el
-                      precio que le dijeron por pieza, y eso acaba en
-                      una llamada al taller.
+                      La cantidad va en etiqueta y no en texto gris al
+                      pie: ahí se confunde con una nota al margen y el
+                      cliente no cae en que le cobran varias unidades.
+                      Con más de una se escribe la cuenta entera —«3 ×
+                      UND $128.000»— porque si solo ve el total, la
+                      cifra no cuadra con el precio por pieza que le
+                      dijeron y la duda acaba en una llamada al taller.
                     */}
-                    {parte.quantity > 1
-                      ? `${parte.quantity} × ${formatMoney(parte.unitPrice, datos.currency)}`
-                      : `Cantidad: ${parte.quantity}`}
-                    {parte.condition !== 'NEW' && ' · pieza de segunda mano'}
-                  </p>
+                    <Badge>
+                      Cantidad: {parte.quantity}
+                      {parte.quantity > 1 &&
+                        ` × UND ${formatMoney(parte.unitPrice, datos.currency)}`}
+                    </Badge>
+
+                    {parte.condition !== 'NEW' && (
+                      <span className="text-xs text-muted-foreground">
+                        pieza de segunda mano
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <div className="flex shrink-0 flex-col items-end gap-1.5">
