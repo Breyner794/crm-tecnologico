@@ -29,6 +29,7 @@ import { SearchService } from '../search/search.service';
 import { WarrantiesService } from '../warranties/warranties.service';
 import {
   ESTADOS_CERRADOS,
+  ESTADOS_SIN_CAMBIOS_DE_COMPONENTES,
   ESTADOS_QUE_EXIGEN_RESPONSABLE,
   ETIQUETAS_ESTADO,
   TRANSICIONES_PERMITIDAS,
@@ -1032,11 +1033,14 @@ export class OrdersService {
 
     if (!orden || orden.deletedAt) throw new NotFoundException('La orden no existe');
 
-    if (ESTADOS_CERRADOS.includes(orden.status)) {
+    if (ESTADOS_SIN_CAMBIOS_DE_COMPONENTES.includes(orden.status)) {
       throw new ConflictException(
         `La orden ${orden.orderNumber} está ${ETIQUETAS_ESTADO[
           orden.status
-        ].toLowerCase()}: ya no admite componentes nuevos.`,
+        ].toLowerCase()}: ya no admite componentes nuevos.` +
+          (orden.status === OrderStatus.COMPLETED
+            ? ' Sus garantías ya se emitieron; para agregar uno, devuélvela a reparación.'
+            : ''),
       );
     }
 
@@ -1181,9 +1185,12 @@ export class OrdersService {
       throw new NotFoundException('El componente no existe en esta orden');
     }
 
-    if (ESTADOS_CERRADOS.includes(parte.order.status)) {
+    if (ESTADOS_SIN_CAMBIOS_DE_COMPONENTES.includes(parte.order.status)) {
       throw new ConflictException(
-        'No se pueden quitar componentes de una orden entregada o cancelada',
+        parte.order.status === OrderStatus.COMPLETED
+          ? 'La orden ya está completada y sus garantías emitidas: para quitar un ' +
+              'componente, devuélvela a reparación.'
+          : 'No se pueden quitar componentes de una orden entregada o cancelada',
       );
     }
 

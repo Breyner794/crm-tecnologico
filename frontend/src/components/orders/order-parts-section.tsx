@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Loader2, Package, PackagePlus, Search, Trash2 } from 'lucide-react';
+import { Info, Loader2, Package, PackagePlus, Search, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { inventoryApi, ordersApi } from '@/api';
@@ -58,6 +58,13 @@ export function OrderPartsSection({ order, onDone }: OrderPartsSectionProps) {
   const esAdmin = useAuthStore((estado) => estado.user?.role === 'ADMIN');
   const cerrada = order.status === 'DELIVERED' || order.status === 'CANCELLED';
 
+  // Completada no es lo mismo que cerrada: la orden sigue viva hasta
+  // que se entregue, pero sus garantías ya se emitieron y tocar los
+  // componentes ahora las dejaría describiendo algo que el equipo no
+  // lleva. El servidor lo rechaza igual; esto solo evita el viaje.
+  const completada = order.status === 'COMPLETED';
+  const bloqueada = cerrada || completada;
+
   const quitar = useMutation({
     mutationFn: (partId: string) => ordersApi.removePart(order.id, partId),
     onSuccess: () => {
@@ -81,8 +88,32 @@ export function OrderPartsSection({ order, onDone }: OrderPartsSectionProps) {
           </p>
         </div>
 
-        {!cerrada && <AddPartDialog order={order} onDone={onDone} />}
+        {/*
+          El botón se queda a la vista, apagado, en vez de desaparecer:
+          si no está, quien venía a agregar una pieza no sabe si le
+          falta un permiso, si la orden no admite piezas o si la
+          pantalla falló. El motivo va en la franja de abajo.
+        */}
+        {bloqueada ? (
+          <Button size="sm" disabled className="shrink-0">
+            <PackagePlus />
+            Agregar componente
+          </Button>
+        ) : (
+          <AddPartDialog order={order} onDone={onDone} />
+        )}
       </CardHeader>
+
+      {bloqueada && (
+        <div className="mx-6 mb-4 flex items-start gap-2 rounded-md border border-dashed bg-muted/40 px-3 py-2">
+          <Info className="mt-px size-3.5 shrink-0 text-muted-foreground" />
+          <p className="text-xs leading-snug text-muted-foreground">
+            {completada
+              ? 'Las garantías de esta orden ya se emitieron, así que los componentes quedaron fijos. Para agregar o quitar alguno, devuelve la orden a reparación con «Cambiar estado».'
+              : 'La orden está cerrada. El trabajo que venga después se registra en una orden nueva, para no alterar lo ya facturado.'}
+          </p>
+        </div>
+      )}
 
       <CardContent className="p-0">
         {order.parts.length === 0 ? (
@@ -90,7 +121,7 @@ export function OrderPartsSection({ order, onDone }: OrderPartsSectionProps) {
             icon={Package}
             title="No se ha instalado ningún componente"
             description={
-              cerrada
+              bloqueada
                 ? 'Esta orden se cerró sin componentes: fue solo mano de obra.'
                 : 'Si el trabajo requiere piezas, agrégalas aquí para que se descuenten del inventario y queden con su garantía.'
             }
@@ -106,7 +137,7 @@ export function OrderPartsSection({ order, onDone }: OrderPartsSectionProps) {
                   <TableHead>Garantía</TableHead>
                   <TableHead className="text-right">Precio</TableHead>
                   <TableHead className="text-right">Importe</TableHead>
-                  {!cerrada && <TableHead className="w-10" />}
+                  {!bloqueada && <TableHead className="w-10" />}
                 </TableRow>
               </TableHeader>
 
@@ -170,7 +201,7 @@ export function OrderPartsSection({ order, onDone }: OrderPartsSectionProps) {
                       {formatMoney(parte.lineTotal, order.currency)}
                     </TableCell>
 
-                    {!cerrada && (
+                    {!bloqueada && (
                       <TableCell>
                         <ConfirmDialog
                           trigger={

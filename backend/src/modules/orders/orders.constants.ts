@@ -142,6 +142,20 @@ export const ESTADOS_CERRADOS: OrderStatus[] = [
   OrderStatus.CANCELLED,
 ];
 
+/**
+ * Estados en los que ya no se tocan los componentes instalados.
+ *
+ * Va más allá de los cerrados porque al completar la orden se emiten
+ * los certificados de garantía de cada pieza: si después se agrega o
+ * se quita una, los certificados dejan de corresponder con lo que
+ * lleva el equipo. Para cambiarlos hay que devolver la orden a
+ * reparación, que es una transición permitida.
+ */
+export const ESTADOS_SIN_CAMBIOS_DE_COMPONENTES: OrderStatus[] = [
+  OrderStatus.COMPLETED,
+  ...ESTADOS_CERRADOS,
+];
+
 /** Estados que exigen que la orden tenga un técnico responsable. */
 export const ESTADOS_QUE_EXIGEN_RESPONSABLE: OrderStatus[] = [
   OrderStatus.COMPLETED,
