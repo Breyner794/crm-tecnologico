@@ -43,7 +43,10 @@ export class WarrantiesService {
    * instalado que la lleve, más una por la mano de obra si se pactaron
    * días de garantía del servicio.
    */
-  async issueForOrder(orderId: string): Promise<number> {
+  async issueForOrder(
+    orderId: string,
+    garantia?: { startsAt: Date; warrantyCaseId: string },
+  ): Promise<number> {
     const orden = await this.prisma.serviceOrder.findUnique({
       where: { id: orderId },
       include: {
@@ -64,10 +67,17 @@ export class WarrantiesService {
     );
 
     const aCrear: Prisma.WarrantyCreateManyInput[] = [];
-    const inicio = orden.completedAt ?? new Date();
+    const inicioOrden = orden.completedAt ?? new Date();
 
     for (const parte of orden.parts) {
       if (yaEmitidasPorParte.has(parte.id)) continue;
+
+      // La pieza de reemplazo empieza su garantía cuando se completa la
+      // garantía de la orden, no en la fecha de la entrega original.
+      const inicio =
+        garantia && parte.warrantyCaseId === garantia.warrantyCaseId
+          ? garantia.startsAt
+          : inicioOrden;
 
       const cubierto = parte.hasWarranty && parte.warrantyMonths > 0;
 
@@ -91,7 +101,7 @@ export class WarrantiesService {
 
     // Garantía de la mano de obra, independiente de las piezas.
     if (!yaEmitidaManoDeObra && orden.serviceWarrantyDays > 0) {
-      const fin = new Date(inicio);
+      const fin = new Date(inicioOrden);
       fin.setDate(fin.getDate() + orden.serviceWarrantyDays);
 
       aCrear.push({
@@ -101,9 +111,31 @@ export class WarrantiesService {
         itemName: `Mano de obra — orden ${orden.orderNumber}`,
         status: WarrantyStatus.ACTIVE,
         months: Math.round(orden.serviceWarrantyDays / 30),
-        startsAt: inicio,
+        startsAt: inicioOrden,
         endsAt: fin,
       });
+    }
+
+    // Las piezas sustituidas en la garantía dejan su certificado como
+    // reclamado: el cliente hizo valer esa garantía con el cambio.
+    if (garantia) {
+      const reemplazos = orden.parts.filter(
+        (p) => p.warrantyCaseId === garantia.warrantyCaseId && p.replacesPartId,
+      );
+
+      for (const reemplazo of reemplazos) {
+        await this.prisma.warranty.updateMany({
+          where: {
+            orderPartId: reemplazo.replacesPartId!,
+            status: WarrantyStatus.ACTIVE,
+          },
+          data: {
+            status: WarrantyStatus.CLAIMED,
+            claimedAt: garantia.startsAt,
+            claimNote: `Reemplazado por ${reemplazo.description} en la garantía de la orden ${orden.orderNumber}`,
+          },
+        });
+      }
     }
 
     if (aCrear.length === 0) return 0;

@@ -125,8 +125,7 @@ export const authApi = {
 // ---------------------------------------------------------------------
 
 export const usersApi = {
-  list: (params?: Query) =>
-    get<PaginatedResponse<User>>('/usuarios', clean(params)),
+  list: (params?: Query) => get<PaginatedResponse<User>>('/usuarios', clean(params)),
 
   assignable: () =>
     get<Array<{ id: string; fullName: string; email: string; role: string }>>(
@@ -160,8 +159,7 @@ export const usersApi = {
 // ---------------------------------------------------------------------
 
 export const customersApi = {
-  list: (params?: Query) =>
-    get<PaginatedResponse<Customer>>('/clientes', clean(params)),
+  list: (params?: Query) => get<PaginatedResponse<Customer>>('/clientes', clean(params)),
 
   quickSearch: (term: string, limit = 10) =>
     get<Customer[]>('/clientes/buscar', { q: term, limit }),
@@ -187,14 +185,14 @@ export const customersApi = {
 };
 
 export const equipmentApi = {
-  list: (params?: Query) =>
-    get<PaginatedResponse<Equipment>>('/equipos', clean(params)),
+  list: (params?: Query) => get<PaginatedResponse<Equipment>>('/equipos', clean(params)),
 
   byId: (id: string) => get<EquipmentDetail>(`/equipos/${id}`),
 
   byCustomer: (customerId: string) => get<Equipment[]>(`/equipos/cliente/${customerId}`),
 
-  bySerial: (serial: string) => get<Equipment>(`/equipos/serie/${encodeURIComponent(serial)}`),
+  bySerial: (serial: string) =>
+    get<Equipment>(`/equipos/serie/${encodeURIComponent(serial)}`),
 
   create: (body: Query) => post<Equipment>('/equipos', body),
 
@@ -258,7 +256,15 @@ export const ordersApi = {
 
   claim: (id: string) => post<ServiceOrder>(`/ordenes/${id}/tomar`, {}),
 
-  deliver: (id: string, body: Query) => post<ServiceOrder>(`/ordenes/${id}/entregar`, body),
+  deliver: (id: string, body: Query) =>
+    post<ServiceOrder>(`/ordenes/${id}/entregar`, body),
+
+  /** Reabre una orden entregada por garantía. */
+  reopenForWarranty: (id: string, reason: string) =>
+    post<ServiceOrder>(`/ordenes/${id}/garantia`, { reason }),
+
+  updateWarrantyCase: (id: string, caseId: string, body: Query) =>
+    patch<ServiceOrder>(`/ordenes/${id}/garantia/${caseId}`, body),
 
   cancel: (id: string, reason: string) =>
     post<ServiceOrder>(`/ordenes/${id}/cancelar`, { reason }),
@@ -279,7 +285,8 @@ export const ordersApi = {
     del<{ message: string }>(`/ordenes/${id}/evidencias/${evidenceId}`),
 
   // --- Componentes instalados ---
-  addPart: (id: string, body: Query) => post<OrderPart>(`/ordenes/${id}/componentes`, body),
+  addPart: (id: string, body: Query) =>
+    post<OrderPart>(`/ordenes/${id}/componentes`, body),
 
   removePart: (id: string, partId: string) =>
     del<{ message: string }>(`/ordenes/${id}/componentes/${partId}`),
@@ -365,9 +372,11 @@ export const warrantiesApi = {
 
   check: (term: string) => get<Warranty[]>('/garantias/verificar', { q: term }),
 
-  claim: (id: string, note: string) => post<Warranty>(`/garantias/${id}/reclamar`, { note }),
+  claim: (id: string, note: string) =>
+    post<Warranty>(`/garantias/${id}/reclamar`, { note }),
 
-  void: (id: string, reason: string) => post<Warranty>(`/garantias/${id}/anular`, { reason }),
+  void: (id: string, reason: string) =>
+    post<Warranty>(`/garantias/${id}/anular`, { reason }),
 };
 
 // ---------------------------------------------------------------------
@@ -379,7 +388,8 @@ export const reportsApi = {
 
   monthly: (offset = 0) => get<PeriodReport>('/reportes/mensual', { offset }),
 
-  period: (from: string, to: string) => get<PeriodReport>('/reportes/periodo', { from, to }),
+  period: (from: string, to: string) =>
+    get<PeriodReport>('/reportes/periodo', { from, to }),
 
   staff: (from: string, to: string) =>
     get<StaffPerformance[]>('/reportes/personal', { from, to }),
@@ -401,18 +411,30 @@ export const reportsApi = {
 //  Documentos imprimibles
 // ---------------------------------------------------------------------
 
+const conGarantia = (garantia?: number) => (garantia ? `?garantia=${garantia}` : '');
+
 export const documentsApi = {
-  /** Comprobante de recepción con accesorios y estado del equipo. */
-  openIntake: (orderId: string) => openInNewTab(`/documentos/ordenes/${orderId}/recepcion`),
+  /**
+   * Formato de ingreso. Con `garantia`, el reingreso de esa garantía.
+   */
+  openIntake: (orderId: string, garantia?: number) =>
+    openInNewTab(`/documentos/ordenes/${orderId}/recepcion${conGarantia(garantia)}`),
 
-  downloadIntake: (orderId: string, orderNumber: string) =>
-    download(`/documentos/ordenes/${orderId}/recepcion`, `recepcion_${orderNumber}.pdf`),
+  downloadIntake: (orderId: string, orderNumber: string, garantia?: number) =>
+    download(
+      `/documentos/ordenes/${orderId}/recepcion${conGarantia(garantia)}`,
+      `ingreso_${orderNumber}${garantia ? `_garantia-${garantia}` : ''}.pdf`,
+    ),
 
-  /** Orden de servicio para entregar al cliente. */
-  openOrder: (orderId: string) => openInNewTab(`/documentos/ordenes/${orderId}`),
+  /** Formato de salida. Con `garantia`, la salida de esa garantía. */
+  openOrder: (orderId: string, garantia?: number) =>
+    openInNewTab(`/documentos/ordenes/${orderId}${conGarantia(garantia)}`),
 
-  downloadOrder: (orderId: string, orderNumber: string) =>
-    download(`/documentos/ordenes/${orderId}`, `orden_${orderNumber}.pdf`),
+  downloadOrder: (orderId: string, orderNumber: string, garantia?: number) =>
+    download(
+      `/documentos/ordenes/${orderId}${conGarantia(garantia)}`,
+      `salida_${orderNumber}${garantia ? `_garantia-${garantia}` : ''}.pdf`,
+    ),
 
   openSale: (saleId: string) => openInNewTab(`/documentos/ventas/${saleId}`),
 

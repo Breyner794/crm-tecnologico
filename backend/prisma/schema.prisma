@@ -23,17 +23,17 @@ enum UserRole {
 
 /// Estados del ciclo de vida de una orden de servicio.
 enum OrderStatus {
-  PENDING           // Recibida, sin diagnosticar
-  DIAGNOSING        // En revisión
-  QUOTING_PARTS     // Cotizando componentes
-  WAITING_APPROVAL  // Esperando que el cliente apruebe la cotización
-  WAITING_PARTS     // Componentes pedidos, en espera
-  IN_REPAIR         // En reparación
-  TESTING           // En pruebas
-  MAINTENANCE       // Mantenimiento preventivo
-  COMPLETED         // Terminada, lista para entrega
-  DELIVERED         // Entregada al cliente
-  CANCELLED         // Cancelada
+  PENDING // Recibida, sin diagnosticar
+  DIAGNOSING // En revisión
+  QUOTING_PARTS // Cotizando componentes
+  WAITING_APPROVAL // Esperando que el cliente apruebe la cotización
+  WAITING_PARTS // Componentes pedidos, en espera
+  IN_REPAIR // En reparación
+  TESTING // En pruebas
+  MAINTENANCE // Mantenimiento preventivo
+  COMPLETED // Terminada, lista para entrega
+  DELIVERED // Entregada al cliente
+  CANCELLED // Cancelada
 }
 
 enum OrderPriority {
@@ -52,9 +52,9 @@ enum ServiceKind {
 }
 
 enum CustomerType {
-  INDIVIDUAL   // Cliente final persona
-  BUSINESS     // Empresa
-  DISTRIBUTOR  // Distribuidor / revendedor
+  INDIVIDUAL // Cliente final persona
+  BUSINESS // Empresa
+  DISTRIBUTOR // Distribuidor / revendedor
 }
 
 enum EquipmentType {
@@ -84,23 +84,23 @@ enum ItemCondition {
 
 /// Los 4 niveles de precio que el administrador define manualmente.
 enum PriceTier {
-  DISTRIBUTOR       // Venta a distribuidor
-  DISTRIBUTOR_MIN   // Mínimo autorizado para distribuidor
-  END_USER          // Venta a cliente final
-  END_USER_MIN      // Mínimo autorizado para cliente final
-  CUSTOM            // Precio manual autorizado por un administrador
+  DISTRIBUTOR // Venta a distribuidor
+  DISTRIBUTOR_MIN // Mínimo autorizado para distribuidor
+  END_USER // Venta a cliente final
+  END_USER_MIN // Mínimo autorizado para cliente final
+  CUSTOM // Precio manual autorizado por un administrador
 }
 
 enum StockMovementType {
-  PURCHASE_IN   // Entrada por compra
-  SALE_OUT      // Salida por venta
-  ORDER_OUT     // Salida por instalación en una orden de servicio
-  RETURN_IN     // Devolución del cliente
-  ADJUST_IN     // Ajuste positivo de inventario
-  ADJUST_OUT    // Ajuste negativo (merma, pérdida)
+  PURCHASE_IN // Entrada por compra
+  SALE_OUT // Salida por venta
+  ORDER_OUT // Salida por instalación en una orden de servicio
+  RETURN_IN // Devolución del cliente
+  ADJUST_IN // Ajuste positivo de inventario
+  ADJUST_OUT // Ajuste negativo (merma, pérdida)
   TRANSFER_IN
   TRANSFER_OUT
-  WARRANTY_OUT  // Salida por reposición en garantía
+  WARRANTY_OUT // Salida por reposición en garantía
 }
 
 enum SaleStatus {
@@ -124,14 +124,20 @@ enum PaymentMethod {
 enum WarrantyStatus {
   ACTIVE
   EXPIRED
-  VOID        // Anulada (mal uso, sello roto, etc.)
+  VOID // Anulada (mal uso, sello roto, etc.)
   NOT_COVERED // Vendido explícitamente sin garantía
   CLAIMED
 }
 
+/// Ciclo de una reapertura por garantía.
+enum WarrantyCaseStatus {
+  OPEN // El equipo volvió al taller y se está atendiendo
+  RESOLVED // Se entregó de nuevo al cliente
+}
+
 enum NoteVisibility {
-  INTERNAL  // Solo personal
-  CUSTOMER  // Visible en el enlace público de seguimiento
+  INTERNAL // Solo personal
+  CUSTOMER // Visible en el enlace público de seguimiento
 }
 
 enum EvidenceKind {
@@ -163,20 +169,20 @@ enum VerificationPurpose {
 
 /// Por dónde sale el texto de la plantilla.
 enum TemplateChannel {
-  EMAIL     // Correo al cliente
-  DOCUMENT  // PDF imprimible
-  WHATSAPP  // Mensaje para copiar o enviar por WhatsApp
+  EMAIL // Correo al cliente
+  DOCUMENT // PDF imprimible
+  WHATSAPP // Mensaje para copiar o enviar por WhatsApp
 }
 
 /// Momento del negocio al que pertenece la plantilla. Determina qué
 /// marcadores tiene sentido ofrecer al editarla.
 enum TemplateKind {
-  ORDER_INTAKE    // Recepción del equipo
-  ORDER_PROGRESS  // Avance del trabajo
-  ORDER_DELIVERY  // Entrega del equipo
-  SALE_INVOICE    // Venta / factura simple
-  WARRANTY        // Garantía
-  GENERIC         // Cualquier otro texto
+  ORDER_INTAKE // Recepción del equipo
+  ORDER_PROGRESS // Avance del trabajo
+  ORDER_DELIVERY // Entrega del equipo
+  SALE_INVOICE // Venta / factura simple
+  WARRANTY // Garantía
+  GENERIC // Cualquier otro texto
 }
 
 // ---------------------------------------------------------------------
@@ -186,20 +192,20 @@ enum TemplateKind {
 // ---------------------------------------------------------------------
 
 model User {
-  id            String    @id @default(uuid()) @db.Uuid
-  email         String    @unique
-  passwordHash  String
-  fullName      String
-  phone         String?
-  role          UserRole  @default(TECHNICIAN)
-  isActive      Boolean   @default(true)
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String
+  fullName     String
+  phone        String?
+  role         UserRole @default(TECHNICIAN)
+  isActive     Boolean  @default(true)
 
   /// Null mientras el correo no se haya confirmado. Sin esto no hay login.
   emailVerifiedAt DateTime?
 
   /// Se incrementa al cambiar contraseña o al forzar cierre de sesión:
   /// invalida de golpe todos los tokens emitidos antes.
-  tokenVersion  Int       @default(0)
+  tokenVersion Int @default(0)
 
   /// Bloqueo temporal por intentos fallidos de acceso.
   failedLoginAttempts Int       @default(0)
@@ -207,36 +213,37 @@ model User {
   lastLoginAt         DateTime?
   lastLoginIp         String?
 
-  avatarUrl     String?
+  avatarUrl String?
   /// Comisión o metadatos libres del empleado.
-  metadata      Json?     @db.JsonB
+  metadata  Json?   @db.JsonB
 
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-  deletedAt     DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
 
   // --- Relaciones ---
-  refreshTokens        RefreshToken[]
-  verificationCodes    VerificationCode[]
-  auditLogs            AuditLog[]
-  errorLogs            ErrorLog[]
+  refreshTokens     RefreshToken[]
+  verificationCodes VerificationCode[]
+  auditLogs         AuditLog[]
+  errorLogs         ErrorLog[]
 
-  customersCreated     Customer[]           @relation("CustomerCreatedBy")
-  equipmentCreated     Equipment[]          @relation("EquipmentCreatedBy")
+  customersCreated Customer[]  @relation("CustomerCreatedBy")
+  equipmentCreated Equipment[] @relation("EquipmentCreatedBy")
 
-  ordersAssigned       ServiceOrder[]       @relation("OrderAssignedTo")
-  ordersCreated        ServiceOrder[]       @relation("OrderCreatedBy")
-  orderNotes           OrderNote[]
-  orderEvidences       OrderEvidence[]
-  orderStatusChanges   OrderStatusHistory[]
-  orderPartsAdded      OrderPart[]
+  ordersAssigned      ServiceOrder[]       @relation("OrderAssignedTo")
+  ordersCreated       ServiceOrder[]       @relation("OrderCreatedBy")
+  orderNotes          OrderNote[]
+  orderEvidences      OrderEvidence[]
+  orderStatusChanges  OrderStatusHistory[]
+  orderPartsAdded     OrderPart[]
+  warrantyCasesOpened OrderWarrantyCase[]  @relation("WarrantyCaseOpenedBy")
 
-  salesAsSeller        Sale[]               @relation("SaleSeller")
-  salesCreated         Sale[]               @relation("SaleCreatedBy")
-  stockMovements       StockMovement[]
-  helpResources        HelpResource[]
-  inventoryItemsCreated InventoryItem[]     @relation("ItemCreatedBy")
-  templatesUpdated     DocumentTemplate[]
+  salesAsSeller         Sale[]             @relation("SaleSeller")
+  salesCreated          Sale[]             @relation("SaleCreatedBy")
+  stockMovements        StockMovement[]
+  helpResources         HelpResource[]
+  inventoryItemsCreated InventoryItem[]    @relation("ItemCreatedBy")
+  templatesUpdated      DocumentTemplate[]
 
   @@index([role, isActive])
   @@index([email])
@@ -245,20 +252,20 @@ model User {
 
 /// Sesiones activas. Permite revocar un dispositivo concreto.
 model RefreshToken {
-  id          String    @id @default(uuid()) @db.Uuid
+  id        String @id @default(uuid()) @db.Uuid
   /// Identificador único del JWT (claim `jti`). Se guarda hasheado.
-  tokenHash   String    @unique
-  userId      String    @db.Uuid
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String @unique
+  userId    String @db.Uuid
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  expiresAt   DateTime
-  revokedAt   DateTime?
+  expiresAt    DateTime
+  revokedAt    DateTime?
   /// Cuando se rota un refresh token, apunta al que lo reemplazó.
-  replacedById String?  @db.Uuid
+  replacedById String?   @db.Uuid
 
-  userAgent   String?
-  ipAddress   String?
-  createdAt   DateTime  @default(now())
+  userAgent String?
+  ipAddress String?
+  createdAt DateTime @default(now())
 
   @@index([userId, revokedAt])
   @@index([expiresAt])
@@ -268,20 +275,20 @@ model RefreshToken {
 /// Códigos de un solo uso enviados por correo: confirmación de cuenta
 /// y recuperación de contraseña. Se almacena solo el hash del código.
 model VerificationCode {
-  id          String              @id @default(uuid()) @db.Uuid
-  userId      String              @db.Uuid
-  user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  purpose     VerificationPurpose
-  codeHash    String
+  purpose  VerificationPurpose
+  codeHash String
   /// Dato auxiliar según el propósito (p. ej. el nuevo correo solicitado).
-  payload     Json?               @db.JsonB
+  payload  Json?               @db.JsonB
 
-  expiresAt   DateTime
-  consumedAt  DateTime?
-  attempts    Int                 @default(0)
-  ipAddress   String?
-  createdAt   DateTime            @default(now())
+  expiresAt  DateTime
+  consumedAt DateTime?
+  attempts   Int       @default(0)
+  ipAddress  String?
+  createdAt  DateTime  @default(now())
 
   @@index([userId, purpose, consumedAt])
   @@index([expiresAt])
@@ -293,37 +300,37 @@ model VerificationCode {
 // ---------------------------------------------------------------------
 
 model Customer {
-  id            String       @id @default(uuid()) @db.Uuid
+  id   String       @id @default(uuid()) @db.Uuid
   /// Código legible para el personal: CLI-000123
-  code          String       @unique
-  type          CustomerType @default(INDIVIDUAL)
+  code String       @unique
+  type CustomerType @default(INDIVIDUAL)
 
-  fullName      String
+  fullName    String
   /// Razón social, si aplica.
-  companyName   String?
+  companyName String?
   /// Documento de identidad / NIT / RUC.
-  documentId    String?
-  email         String?
-  phone         String
-  altPhone      String?
+  documentId  String?
+  email       String?
+  phone       String
+  altPhone    String?
 
-  address       String?
-  city          String?
-  state         String?
-  country       String?
-  notes         String?
+  address String?
+  city    String?
+  state   String?
+  country String?
+  notes   String?
 
   /// Nivel de precio por defecto al facturarle.
   defaultPriceTier PriceTier @default(END_USER)
   /// Datos extra sin esquema fijo (redes, contacto secundario, etc.)
-  metadata      Json?        @db.JsonB
+  metadata         Json?     @db.JsonB
 
-  createdById   String?      @db.Uuid
-  createdBy     User?        @relation("CustomerCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdById String? @db.Uuid
+  createdBy   User?   @relation("CustomerCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
 
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
-  deletedAt     DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
 
   equipment     Equipment[]
   serviceOrders ServiceOrder[]
@@ -340,30 +347,30 @@ model Customer {
 /// Equipo del cliente. Es la pieza que conecta el historial: cada orden
 /// apunta a un equipo, así se ve todo lo que se le ha hecho.
 model Equipment {
-  id            String        @id @default(uuid()) @db.Uuid
-  customerId    String        @db.Uuid
-  customer      Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  id         String   @id @default(uuid()) @db.Uuid
+  customerId String   @db.Uuid
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
 
-  type          EquipmentType @default(LAPTOP)
-  brand         String?
-  model         String?
-  serialNumber  String?
+  type         EquipmentType @default(LAPTOP)
+  brand        String?
+  model        String?
+  serialNumber String?
   /// Etiqueta interna del taller pegada al equipo.
-  internalTag   String?
+  internalTag  String?
 
   /// Ficha técnica libre: CPU, RAM, disco, SO, resolución…
-  specs         Json?         @db.JsonB
+  specs       Json?   @db.JsonB
   /// Accesorios que normalmente trae (cargador, maletín…).
-  accessories   Json?         @db.JsonB
-  notes         String?
-  isActive      Boolean       @default(true)
+  accessories Json?   @db.JsonB
+  notes       String?
+  isActive    Boolean @default(true)
 
-  createdById   String?       @db.Uuid
-  createdBy     User?         @relation("EquipmentCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdById String? @db.Uuid
+  createdBy   User?   @relation("EquipmentCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
 
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
-  deletedAt     DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
 
   serviceOrders ServiceOrder[]
 
@@ -378,30 +385,30 @@ model Equipment {
 // ---------------------------------------------------------------------
 
 model ServiceOrder {
-  id            String        @id @default(uuid()) @db.Uuid
+  id          String @id @default(uuid()) @db.Uuid
   /// Número visible para cliente y tablero: ORD-2026-000045
-  orderNumber   String        @unique
+  orderNumber String @unique
 
   /// Token opaco para el enlace público de seguimiento. Se entrega al
   /// cliente; no se puede adivinar ni enumerar.
-  publicToken   String        @unique
+  publicToken String @unique
 
-  customerId    String        @db.Uuid
-  customer      Customer      @relation(fields: [customerId], references: [id])
-  equipmentId   String?       @db.Uuid
-  equipment     Equipment?    @relation(fields: [equipmentId], references: [id], onDelete: SetNull)
+  customerId  String     @db.Uuid
+  customer    Customer   @relation(fields: [customerId], references: [id])
+  equipmentId String?    @db.Uuid
+  equipment   Equipment? @relation(fields: [equipmentId], references: [id], onDelete: SetNull)
 
   /// Técnico responsable. Una orden NO puede cerrarse sin responsable.
-  assignedToId  String?       @db.Uuid
-  assignedTo    User?         @relation("OrderAssignedTo", fields: [assignedToId], references: [id], onDelete: SetNull)
-  assignedAt    DateTime?
+  assignedToId String?   @db.Uuid
+  assignedTo   User?     @relation("OrderAssignedTo", fields: [assignedToId], references: [id], onDelete: SetNull)
+  assignedAt   DateTime?
 
-  createdById   String?       @db.Uuid
-  createdBy     User?         @relation("OrderCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdById String? @db.Uuid
+  createdBy   User?   @relation("OrderCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
 
-  status        OrderStatus   @default(PENDING)
-  priority      OrderPriority @default(NORMAL)
-  serviceKind   ServiceKind   @default(HARDWARE)
+  status      OrderStatus   @default(PENDING)
+  priority    OrderPriority @default(NORMAL)
+  serviceKind ServiceKind   @default(HARDWARE)
 
   /// --- Recepción del equipo ---
   reportedProblem   String
@@ -409,14 +416,14 @@ model ServiceOrder {
   /// tablero público de órdenes pendientes.
   publicDescription String?
   /// Accesorios recibidos con el equipo: [{nombre, cantidad, nota}]
-  intakeAccessories Json?     @db.JsonB
+  intakeAccessories Json?   @db.JsonB
   /// Estado físico/cosmético al recibir (golpes, rayones, piezas faltantes).
   intakeCondition   String?
   /// Observaciones dichas por el cliente al dejar el equipo.
   customerNotes     String?
   /// Clave/PIN de desbloqueo si el cliente la facilita. Se cifra en reposo.
   accessCredentials String?
-  hasBackup         Boolean   @default(false)
+  hasBackup         Boolean @default(false)
 
   /// --- Trabajo técnico ---
   diagnosis       String?
@@ -424,35 +431,35 @@ model ServiceOrder {
   recommendations String?
 
   /// --- Dinero ---
-  laborCost     Decimal       @default(0) @db.Decimal(14, 2)
-  partsCost     Decimal       @default(0) @db.Decimal(14, 2)
-  discount      Decimal       @default(0) @db.Decimal(14, 2)
-  totalCost     Decimal       @default(0) @db.Decimal(14, 2)
-  currency      String        @default("USD")
-  isPaid        Boolean       @default(false)
+  laborCost     Decimal        @default(0) @db.Decimal(14, 2)
+  partsCost     Decimal        @default(0) @db.Decimal(14, 2)
+  discount      Decimal        @default(0) @db.Decimal(14, 2)
+  totalCost     Decimal        @default(0) @db.Decimal(14, 2)
+  currency      String         @default("USD")
+  isPaid        Boolean        @default(false)
   paymentMethod PaymentMethod?
 
   /// Garantía del servicio prestado (mano de obra).
-  serviceWarrantyDays Int     @default(0)
+  serviceWarrantyDays Int @default(0)
 
   /// --- Fechas ---
-  receivedAt    DateTime      @default(now())
-  promisedAt    DateTime?
-  startedAt     DateTime?
-  completedAt   DateTime?
-  deliveredAt   DateTime?
-  cancelledAt   DateTime?
-  cancelReason  String?
+  receivedAt   DateTime  @default(now())
+  promisedAt   DateTime?
+  startedAt    DateTime?
+  completedAt  DateTime?
+  deliveredAt  DateTime?
+  cancelledAt  DateTime?
+  cancelReason String?
 
   /// Quién retiró el equipo y su firma digital.
   deliveredToName String?
   signatureUrl    String?
 
-  metadata      Json?         @db.JsonB
+  metadata Json? @db.JsonB
 
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
-  deletedAt     DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
 
   notes          OrderNote[]
   evidences      OrderEvidence[]
@@ -460,6 +467,7 @@ model ServiceOrder {
   statusHistory  OrderStatusHistory[]
   stockMovements StockMovement[]
   warranties     Warranty[]
+  warrantyCases  OrderWarrantyCase[]
 
   @@index([status, priority])
   @@index([assignedToId, status])
@@ -472,38 +480,87 @@ model ServiceOrder {
 
 /// Bitácora de cambios de estado: quién movió la orden y cuándo.
 model OrderStatusHistory {
-  id          String       @id @default(uuid()) @db.Uuid
-  orderId     String       @db.Uuid
-  order       ServiceOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  id      String       @id @default(uuid()) @db.Uuid
+  orderId String       @db.Uuid
+  order   ServiceOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
-  fromStatus  OrderStatus?
-  toStatus    OrderStatus
-  note        String?
+  fromStatus OrderStatus?
+  toStatus   OrderStatus
+  note       String?
 
-  changedById String?      @db.Uuid
-  changedBy   User?        @relation(fields: [changedById], references: [id], onDelete: SetNull)
-  createdAt   DateTime     @default(now())
+  changedById String?  @db.Uuid
+  changedBy   User?    @relation(fields: [changedById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+
+  /// Rama de garantía a la que pertenece el movimiento. Null = trabajo original.
+  warrantyCaseId String?            @db.Uuid
+  warrantyCase   OrderWarrantyCase? @relation(fields: [warrantyCaseId], references: [id], onDelete: SetNull)
 
   @@index([orderId, createdAt])
   @@map("order_status_history")
 }
 
-model OrderNote {
-  id          String         @id @default(uuid()) @db.Uuid
-  orderId     String         @db.Uuid
-  order       ServiceOrder   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+/// Reapertura de una orden entregada para atender una garantía.
+///
+/// La orden original no se toca: su diagnóstico, solución y componentes
+/// quedan como historial. Lo que se haga en la garantía vive aquí y en
+/// las piezas, evidencias y movimientos que apuntan a este registro.
+model OrderWarrantyCase {
+  id       String       @id @default(uuid()) @db.Uuid
+  orderId  String       @db.Uuid
+  order    ServiceOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  /// 1, 2, 3… dentro de la misma orden.
+  sequence Int
 
-  body        String
-  visibility  NoteVisibility @default(INTERNAL)
+  status WarrantyCaseStatus @default(OPEN)
+  /// Por qué vuelve el equipo. Obligatorio (mínimo 100 caracteres).
+  reason String
+
+  diagnosis       String?
+  solution        String?
+  recommendations String?
+
+  openedById      String?   @db.Uuid
+  openedBy        User?     @relation("WarrantyCaseOpenedBy", fields: [openedById], references: [id], onDelete: SetNull)
+  openedAt        DateTime  @default(now())
+  completedAt     DateTime?
+  resolvedAt      DateTime?
+  deliveredToName String?
+  /// Observación obligatoria al entregar la garantía: si se cobró el
+  /// excedente o cómo se resolvió.
+  deliveryNote           String?
+  /// Solo cuando hubo excedente: si el cliente lo pagó y cómo.
+  surchargePaid          Boolean?
+  surchargePaymentMethod PaymentMethod?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  statusHistory OrderStatusHistory[]
+  parts         OrderPart[]
+  evidences     OrderEvidence[]
+
+  @@unique([orderId, sequence])
+  @@index([orderId, status])
+  @@map("order_warranty_cases")
+}
+
+model OrderNote {
+  id      String       @id @default(uuid()) @db.Uuid
+  orderId String       @db.Uuid
+  order   ServiceOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  body         String
+  visibility   NoteVisibility @default(INTERNAL)
   /// Minutos dedicados, si el técnico los registra.
   minutesSpent Int?
 
-  authorId    String?        @db.Uuid
-  author      User?          @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  authorId String? @db.Uuid
+  author   User?   @relation(fields: [authorId], references: [id], onDelete: SetNull)
 
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
-  deletedAt   DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
 
   @@index([orderId, createdAt])
   @@map("order_notes")
@@ -511,9 +568,9 @@ model OrderNote {
 
 /// Evidencias antes/después. Aplica sobre todo a hardware y software.
 model OrderEvidence {
-  id           String       @id @default(uuid()) @db.Uuid
-  orderId      String       @db.Uuid
-  order        ServiceOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  id      String       @id @default(uuid()) @db.Uuid
+  orderId String       @db.Uuid
+  order   ServiceOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   kind         EvidenceKind @default(BEFORE)
   fileUrl      String
@@ -525,9 +582,13 @@ model OrderEvidence {
   /// Si es visible para el cliente en el enlace público.
   isPublic     Boolean      @default(false)
 
-  uploadedById String?      @db.Uuid
-  uploadedBy   User?        @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
-  createdAt    DateTime     @default(now())
+  uploadedById String?  @db.Uuid
+  uploadedBy   User?    @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime @default(now())
+
+  /// Subida durante una garantía. Las anteriores no se pueden borrar.
+  warrantyCaseId String?            @db.Uuid
+  warrantyCase   OrderWarrantyCase? @relation(fields: [warrantyCaseId], references: [id], onDelete: SetNull)
 
   @@index([orderId, kind])
   @@map("order_evidences")
@@ -536,9 +597,9 @@ model OrderEvidence {
 /// Componentes instalados en una orden. Descuentan inventario y pueden
 /// llevar garantía propia independiente de la mano de obra.
 model OrderPart {
-  id              String         @id @default(uuid()) @db.Uuid
-  orderId         String         @db.Uuid
-  order           ServiceOrder   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  id      String       @id @default(uuid()) @db.Uuid
+  orderId String       @db.Uuid
+  order   ServiceOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   /// Null si es un componente que no se maneja en inventario.
   inventoryItemId String?        @db.Uuid
@@ -546,32 +607,41 @@ model OrderPart {
 
   /// Se congela el nombre y SKU al momento de instalar, por si el
   /// artículo del catálogo cambia después.
-  description     String
-  sku             String?
-  serialNumber    String?
-  condition       ItemCondition  @default(NEW)
+  description  String
+  sku          String?
+  serialNumber String?
+  condition    ItemCondition @default(NEW)
 
-  quantity        Int            @default(1)
-  priceTier       PriceTier      @default(END_USER)
-  unitPrice       Decimal        @db.Decimal(14, 2)
-  unitCost        Decimal        @default(0) @db.Decimal(14, 2)
-  lineTotal       Decimal        @db.Decimal(14, 2)
+  quantity  Int       @default(1)
+  priceTier PriceTier @default(END_USER)
+  unitPrice Decimal   @db.Decimal(14, 2)
+  unitCost  Decimal   @default(0) @db.Decimal(14, 2)
+  lineTotal Decimal   @db.Decimal(14, 2)
 
   /// Garantía del componente instalado.
-  hasWarranty     Boolean        @default(true)
-  warrantyMonths  Int            @default(0)
-  warrantyNote    String?
+  hasWarranty    Boolean @default(true)
+  warrantyMonths Int     @default(0)
+  warrantyNote   String?
 
-  addedById       String?        @db.Uuid
-  addedBy         User?          @relation(fields: [addedById], references: [id], onDelete: SetNull)
+  addedById String? @db.Uuid
+  addedBy   User?   @relation(fields: [addedById], references: [id], onDelete: SetNull)
 
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  warranties      Warranty[]
+  /// Pieza puesta durante una garantía (null = instalación original).
+  warrantyCaseId String?            @db.Uuid
+  warrantyCase   OrderWarrantyCase? @relation(fields: [warrantyCaseId], references: [id], onDelete: SetNull)
+  /// Componente instalado que esta pieza sustituye, si fue un cambio.
+  replacesPartId String?            @db.Uuid
+  replacesPart   OrderPart?         @relation("PartReplacement", fields: [replacesPartId], references: [id], onDelete: SetNull)
+  replacedBy     OrderPart[]        @relation("PartReplacement")
+
+  warranties Warranty[]
 
   @@index([orderId])
   @@index([inventoryItemId])
+  @@index([warrantyCaseId])
   @@map("order_parts")
 }
 
@@ -590,79 +660,79 @@ model InventoryCategory {
   parent      InventoryCategory?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
   children    InventoryCategory[] @relation("CategoryTree")
 
-  createdAt   DateTime            @default(now())
-  updatedAt   DateTime            @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  items       InventoryItem[]
+  items InventoryItem[]
 
   @@map("inventory_categories")
 }
 
 model InventoryItem {
-  id            String             @id @default(uuid()) @db.Uuid
-  sku           String             @unique
+  id          String  @id @default(uuid()) @db.Uuid
+  sku         String  @unique
   /// Código de barras del fabricante, si lo tiene.
-  barcode       String?
-  name          String
-  description   String?
+  barcode     String?
+  name        String
+  description String?
 
-  categoryId    String?            @db.Uuid
-  category      InventoryCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  categoryId String?            @db.Uuid
+  category   InventoryCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
   brand         String?
   model         String?
   /// Nuevo / usado / reacondicionado: el mismo catálogo sirve para todo.
-  condition     ItemCondition      @default(NEW)
+  condition     ItemCondition @default(NEW)
   /// Nota del estado real cuando es de segunda mano (ciclos de batería,
   /// salud del disco, detalles cosméticos…).
   conditionNote String?
 
-  unit          String             @default("unidad")
+  unit        String  @default("unidad")
   /// true para artículos serializados uno a uno (equipos, discos).
-  trackSerial   Boolean            @default(false)
+  trackSerial Boolean @default(false)
 
   // --- Costos y los 4 precios de venta ---
-  currency           String   @default("USD")
-  costPrice          Decimal  @default(0) @db.Decimal(14, 2)
+  currency            String  @default("USD")
+  costPrice           Decimal @default(0) @db.Decimal(14, 2)
   /// Venta a distribuidor
-  priceDistributor   Decimal  @default(0) @db.Decimal(14, 2)
+  priceDistributor    Decimal @default(0) @db.Decimal(14, 2)
   /// Mínimo que se puede vender a distribuidor
   priceDistributorMin Decimal @default(0) @db.Decimal(14, 2)
   /// Venta a cliente final
-  priceEndUser       Decimal  @default(0) @db.Decimal(14, 2)
+  priceEndUser        Decimal @default(0) @db.Decimal(14, 2)
   /// Mínimo que se puede vender a cliente final
-  priceEndUserMin    Decimal  @default(0) @db.Decimal(14, 2)
+  priceEndUserMin     Decimal @default(0) @db.Decimal(14, 2)
   /// Impuesto aplicable en porcentaje (0 = exento)
-  taxRate            Decimal  @default(0) @db.Decimal(5, 2)
+  taxRate             Decimal @default(0) @db.Decimal(5, 2)
 
   // --- Existencias ---
   /// Cantidad física. Se recalcula desde StockMovement.
-  stockQty      Int                @default(0)
+  stockQty     Int     @default(0)
   /// Unidades comprometidas en órdenes o ventas sin confirmar.
-  reservedQty   Int                @default(0)
-  reorderLevel  Int                @default(0)
-  location      String?
-  supplier      String?
+  reservedQty  Int     @default(0)
+  reorderLevel Int     @default(0)
+  location     String?
+  supplier     String?
 
   /// Garantía por defecto que se ofrece al venderlo.
-  warrantyMonths Int               @default(0)
-  hasWarranty    Boolean           @default(true)
+  warrantyMonths Int     @default(0)
+  hasWarranty    Boolean @default(true)
 
-  imageUrl      String?
+  imageUrl   String?
   /// Atributos variables por categoría: capacidad, voltaje, socket…
-  attributes    Json?              @db.JsonB
-  isActive      Boolean            @default(true)
+  attributes Json?   @db.JsonB
+  isActive   Boolean @default(true)
 
-  createdById   String?            @db.Uuid
-  createdBy     User?              @relation("ItemCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdById String? @db.Uuid
+  createdBy   User?   @relation("ItemCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
 
-  createdAt     DateTime           @default(now())
-  updatedAt     DateTime           @updatedAt
-  deletedAt     DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
 
-  movements     StockMovement[]
-  saleItems     SaleItem[]
-  orderParts    OrderPart[]
+  movements  StockMovement[]
+  saleItems  SaleItem[]
+  orderParts OrderPart[]
 
   @@index([name])
   @@index([condition, isActive])
@@ -674,30 +744,30 @@ model InventoryItem {
 
 /// Kardex: toda entrada y salida queda registrada con su responsable.
 model StockMovement {
-  id            String            @id @default(uuid()) @db.Uuid
-  itemId        String            @db.Uuid
-  item          InventoryItem     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  id     String        @id @default(uuid()) @db.Uuid
+  itemId String        @db.Uuid
+  item   InventoryItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
 
-  type          StockMovementType
+  type         StockMovementType
   /// Siempre positiva; el signo lo determina el tipo de movimiento.
-  quantity      Int
+  quantity     Int
   /// Existencia resultante después de aplicar el movimiento.
-  balanceAfter  Int
-  unitCost      Decimal?          @db.Decimal(14, 2)
+  balanceAfter Int
+  unitCost     Decimal?          @db.Decimal(14, 2)
 
   /// Referencia libre: número de factura de compra, guía, etc.
   reference     String?
   note          String?
-  serialNumbers Json?             @db.JsonB
+  serialNumbers Json?   @db.JsonB
 
-  orderId       String?           @db.Uuid
-  order         ServiceOrder?     @relation(fields: [orderId], references: [id], onDelete: SetNull)
-  saleId        String?           @db.Uuid
-  sale          Sale?             @relation(fields: [saleId], references: [id], onDelete: SetNull)
+  orderId String?       @db.Uuid
+  order   ServiceOrder? @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  saleId  String?       @db.Uuid
+  sale    Sale?         @relation(fields: [saleId], references: [id], onDelete: SetNull)
 
-  userId        String?           @db.Uuid
-  user          User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
-  createdAt     DateTime          @default(now())
+  userId    String?  @db.Uuid
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
 
   @@index([itemId, createdAt])
   @@index([type, createdAt])
@@ -713,42 +783,42 @@ model StockMovement {
 // ---------------------------------------------------------------------
 
 model Sale {
-  id            String         @id @default(uuid()) @db.Uuid
-  saleNumber    String         @unique
+  id         String @id @default(uuid()) @db.Uuid
+  saleNumber String @unique
 
-  customerId    String?        @db.Uuid
-  customer      Customer?      @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  customerId String?   @db.Uuid
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
   /// Nombre libre cuando es una venta de mostrador sin cliente registrado.
-  walkInName    String?
+  walkInName String?
 
   /// Empleado al que se le acredita la venta.
-  sellerId      String?        @db.Uuid
-  seller        User?          @relation("SaleSeller", fields: [sellerId], references: [id], onDelete: SetNull)
-  createdById   String?        @db.Uuid
-  createdBy     User?          @relation("SaleCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  sellerId    String? @db.Uuid
+  seller      User?   @relation("SaleSeller", fields: [sellerId], references: [id], onDelete: SetNull)
+  createdById String? @db.Uuid
+  createdBy   User?   @relation("SaleCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
 
   /// Define qué columna de precio se sugiere por defecto.
   priceTier     PriceTier      @default(END_USER)
   status        SaleStatus     @default(DRAFT)
   paymentMethod PaymentMethod?
 
-  currency      String         @default("USD")
-  subtotal      Decimal        @default(0) @db.Decimal(14, 2)
-  discount      Decimal        @default(0) @db.Decimal(14, 2)
-  tax           Decimal        @default(0) @db.Decimal(14, 2)
-  total         Decimal        @default(0) @db.Decimal(14, 2)
+  currency   String  @default("USD")
+  subtotal   Decimal @default(0) @db.Decimal(14, 2)
+  discount   Decimal @default(0) @db.Decimal(14, 2)
+  tax        Decimal @default(0) @db.Decimal(14, 2)
+  total      Decimal @default(0) @db.Decimal(14, 2)
   /// Costo total de lo vendido: permite calcular la utilidad real.
-  totalCost     Decimal        @default(0) @db.Decimal(14, 2)
-  amountPaid    Decimal        @default(0) @db.Decimal(14, 2)
+  totalCost  Decimal @default(0) @db.Decimal(14, 2)
+  amountPaid Decimal @default(0) @db.Decimal(14, 2)
 
-  notes         String?
-  metadata      Json?          @db.JsonB
+  notes    String?
+  metadata Json?   @db.JsonB
 
-  soldAt        DateTime       @default(now())
-  cancelledAt   DateTime?
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-  deletedAt     DateTime?
+  soldAt      DateTime  @default(now())
+  cancelledAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
 
   items          SaleItem[]
   stockMovements StockMovement[]
@@ -762,33 +832,33 @@ model Sale {
 }
 
 model SaleItem {
-  id              String         @id @default(uuid()) @db.Uuid
-  saleId          String         @db.Uuid
-  sale            Sale           @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  id     String @id @default(uuid()) @db.Uuid
+  saleId String @db.Uuid
+  sale   Sale   @relation(fields: [saleId], references: [id], onDelete: Cascade)
 
   inventoryItemId String?        @db.Uuid
   inventoryItem   InventoryItem? @relation(fields: [inventoryItemId], references: [id], onDelete: SetNull)
 
   /// Datos congelados al momento de la venta.
-  description     String
-  sku             String?
-  serialNumber    String?
-  condition       ItemCondition  @default(NEW)
+  description  String
+  sku          String?
+  serialNumber String?
+  condition    ItemCondition @default(NEW)
 
-  quantity        Int            @default(1)
-  priceTier       PriceTier      @default(END_USER)
-  unitPrice       Decimal        @db.Decimal(14, 2)
-  unitCost        Decimal        @default(0) @db.Decimal(14, 2)
-  discount        Decimal        @default(0) @db.Decimal(14, 2)
-  lineTotal       Decimal        @db.Decimal(14, 2)
+  quantity  Int       @default(1)
+  priceTier PriceTier @default(END_USER)
+  unitPrice Decimal   @db.Decimal(14, 2)
+  unitCost  Decimal   @default(0) @db.Decimal(14, 2)
+  discount  Decimal   @default(0) @db.Decimal(14, 2)
+  lineTotal Decimal   @db.Decimal(14, 2)
 
-  hasWarranty     Boolean        @default(true)
-  warrantyMonths  Int            @default(0)
-  warrantyNote    String?
+  hasWarranty    Boolean @default(true)
+  warrantyMonths Int     @default(0)
+  warrantyNote   String?
 
-  createdAt       DateTime       @default(now())
+  createdAt DateTime @default(now())
 
-  warranties      Warranty[]
+  warranties Warranty[]
 
   @@index([saleId])
   @@index([inventoryItemId])
@@ -802,37 +872,37 @@ model SaleItem {
 // ---------------------------------------------------------------------
 
 model Warranty {
-  id            String         @id @default(uuid()) @db.Uuid
+  id   String @id @default(uuid()) @db.Uuid
   /// Código entregable al cliente: GAR-2026-000012
-  code          String         @unique
+  code String @unique
 
-  customerId    String?        @db.Uuid
-  customer      Customer?      @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  customerId String?   @db.Uuid
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
 
   /// Origen: venta directa, componente de una orden, o la mano de obra.
-  saleId        String?        @db.Uuid
-  sale          Sale?          @relation(fields: [saleId], references: [id], onDelete: SetNull)
-  saleItemId    String?        @db.Uuid
-  saleItem      SaleItem?      @relation(fields: [saleItemId], references: [id], onDelete: SetNull)
-  orderId       String?        @db.Uuid
-  order         ServiceOrder?  @relation(fields: [orderId], references: [id], onDelete: SetNull)
-  orderPartId   String?        @db.Uuid
-  orderPart     OrderPart?     @relation(fields: [orderPartId], references: [id], onDelete: SetNull)
+  saleId      String?       @db.Uuid
+  sale        Sale?         @relation(fields: [saleId], references: [id], onDelete: SetNull)
+  saleItemId  String?       @db.Uuid
+  saleItem    SaleItem?     @relation(fields: [saleItemId], references: [id], onDelete: SetNull)
+  orderId     String?       @db.Uuid
+  order       ServiceOrder? @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  orderPartId String?       @db.Uuid
+  orderPart   OrderPart?    @relation(fields: [orderPartId], references: [id], onDelete: SetNull)
 
-  itemName      String
-  serialNumber  String?
-  condition     ItemCondition?
+  itemName     String
+  serialNumber String?
+  condition    ItemCondition?
 
-  status        WarrantyStatus @default(ACTIVE)
-  months        Int            @default(0)
-  startsAt      DateTime       @default(now())
-  endsAt        DateTime?
-  voidReason    String?
-  claimedAt     DateTime?
-  claimNote     String?
+  status     WarrantyStatus @default(ACTIVE)
+  months     Int            @default(0)
+  startsAt   DateTime       @default(now())
+  endsAt     DateTime?
+  voidReason String?
+  claimedAt  DateTime?
+  claimNote  String?
 
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([customerId])
   @@index([status, endsAt])
@@ -846,31 +916,31 @@ model Warranty {
 
 /// Quién hizo qué, sobre qué registro y con qué valores. Append-only.
 model AuditLog {
-  id          String   @id @default(uuid()) @db.Uuid
+  id String @id @default(uuid()) @db.Uuid
 
-  actorId     String?  @db.Uuid
-  actor       User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actorId    String? @db.Uuid
+  actor      User?   @relation(fields: [actorId], references: [id], onDelete: SetNull)
   /// Se copia el correo y rol por si el usuario se elimina después.
-  actorEmail  String?
-  actorRole   String?
+  actorEmail String?
+  actorRole  String?
 
   /// Verbo del dominio: order.status_changed, inventory.price_updated…
-  action      String
-  entity      String
-  entityId    String?
+  action   String
+  entity   String
+  entityId String?
   /// Resumen legible para la pantalla de auditoría.
-  summary     String?
+  summary  String?
 
   /// Estado antes y después. Los campos sensibles se enmascaran.
-  before      Json?    @db.JsonB
-  after       Json?    @db.JsonB
+  before        Json?    @db.JsonB
+  after         Json?    @db.JsonB
   /// Solo las claves que cambiaron, para filtrar rápido.
   changedFields String[]
 
-  ipAddress   String?
-  userAgent   String?
-  requestId   String?
-  createdAt   DateTime @default(now())
+  ipAddress String?
+  userAgent String?
+  requestId String?
+  createdAt DateTime @default(now())
 
   @@index([entity, entityId])
   @@index([actorId, createdAt])
@@ -882,37 +952,37 @@ model AuditLog {
 /// Errores críticos: caídas de base de datos, fallos de servidor y
 /// cualquier excepción no controlada, con módulo y usuario afectado.
 model ErrorLog {
-  id          String   @id @default(uuid()) @db.Uuid
-  level       LogLevel @default(ERROR)
+  id      String   @id @default(uuid()) @db.Uuid
+  level   LogLevel @default(ERROR)
   /// Módulo donde ocurrió: orders, inventory, auth, mail, database…
-  module      String
-  message     String
-  stack       String?
+  module  String
+  message String
+  stack   String?
   /// Código interno o de driver (p. ej. P2002, ECONNREFUSED).
-  code        String?
+  code    String?
 
-  userId      String?  @db.Uuid
-  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
-  userEmail   String?
+  userId    String? @db.Uuid
+  user      User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userEmail String?
 
-  path        String?
-  method      String?
-  statusCode  Int?
-  requestId   String?
-  ipAddress   String?
+  path       String?
+  method     String?
+  statusCode Int?
+  requestId  String?
+  ipAddress  String?
   /// Cuerpo saneado de la petición y metadatos útiles para reproducir.
-  context     Json?    @db.JsonB
+  context    Json?   @db.JsonB
 
   /// Agrupa ocurrencias idénticas en lugar de llenar la tabla.
   fingerprint String?
   occurrences Int      @default(1)
   lastSeenAt  DateTime @default(now())
 
-  resolvedAt  DateTime?
-  resolvedBy  String?
-  resolution  String?
+  resolvedAt DateTime?
+  resolvedBy String?
+  resolution String?
 
-  createdAt   DateTime @default(now())
+  createdAt DateTime @default(now())
 
   @@index([level, createdAt])
   @@index([module, createdAt])
@@ -928,24 +998,24 @@ model ErrorLog {
 // ---------------------------------------------------------------------
 
 model HelpCategory {
-  id          String         @id @default(uuid()) @db.Uuid
-  name        String         @unique
-  slug        String         @unique
+  id          String  @id @default(uuid()) @db.Uuid
+  name        String  @unique
+  slug        String  @unique
   description String?
   icon        String?
-  sortOrder   Int            @default(0)
+  sortOrder   Int     @default(0)
 
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  resources   HelpResource[]
+  resources HelpResource[]
 
   @@map("help_categories")
 }
 
 model HelpResource {
-  id          String           @id @default(uuid()) @db.Uuid
-  kind        HelpResourceKind @default(LINK)
+  id   String           @id @default(uuid()) @db.Uuid
+  kind HelpResourceKind @default(LINK)
 
   title       String
   description String?
@@ -957,24 +1027,24 @@ model HelpResource {
   mimeType    String?
   sizeBytes   Int?
 
-  categoryId  String?          @db.Uuid
-  category    HelpCategory?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  tags        String[]
+  categoryId String?       @db.Uuid
+  category   HelpCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  tags       String[]
 
   /// Credenciales compartidas del portal del fabricante, si aplica.
   /// Se cifran en reposo y solo las ve el personal autorizado.
-  sharedLogin Json?            @db.JsonB
+  sharedLogin Json? @db.JsonB
 
-  isPinned    Boolean          @default(false)
-  isActive    Boolean          @default(true)
-  clicks      Int              @default(0)
+  isPinned Boolean @default(false)
+  isActive Boolean @default(true)
+  clicks   Int     @default(0)
 
-  createdById String?          @db.Uuid
-  createdBy   User?            @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdById String? @db.Uuid
+  createdBy   User?   @relation(fields: [createdById], references: [id], onDelete: SetNull)
 
-  createdAt   DateTime         @default(now())
-  updatedAt   DateTime         @updatedAt
-  deletedAt   DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
 
   @@index([categoryId, isActive])
   @@index([title])
@@ -1004,31 +1074,31 @@ model Setting {
 /// del tipo `{{cliente.nombre}}` se sustituyen al renderizar, de modo
 /// que cambiar un texto no obliga a tocar código.
 model DocumentTemplate {
-  id          String          @id @default(uuid()) @db.Uuid
+  id      String          @id @default(uuid()) @db.Uuid
   /// Clave legible con la que el código pide la plantilla:
   /// `orden.recepcion`, `venta.factura`, `correo.seguimiento`.
-  key         String          @unique
-  name        String
-  channel     TemplateChannel @default(DOCUMENT)
-  kind        TemplateKind    @default(GENERIC)
+  key     String          @unique
+  name    String
+  channel TemplateChannel @default(DOCUMENT)
+  kind    TemplateKind    @default(GENERIC)
 
   /// Asunto: solo tiene sentido en el canal de correo.
-  subject     String?
+  subject    String?
   /// Cuerpo con marcadores, en texto plano con saltos de línea.
-  body        String
+  body       String
   /// Pie legal o nota de cierre, que se imprime aparte del cuerpo.
-  footerNote  String?
+  footerNote String?
 
-  isActive    Boolean         @default(true)
+  isActive  Boolean @default(true)
   /// true en las plantillas de fábrica: se pueden restaurar a su texto
   /// original y no se permite borrarlas.
-  isDefault   Boolean         @default(false)
+  isDefault Boolean @default(false)
 
-  updatedById String?         @db.Uuid
-  updatedBy   User?           @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedById String? @db.Uuid
+  updatedBy   User?   @relation(fields: [updatedById], references: [id], onDelete: SetNull)
 
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([channel, kind])
   @@index([isActive])

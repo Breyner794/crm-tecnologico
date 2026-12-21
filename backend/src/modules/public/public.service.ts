@@ -71,7 +71,21 @@ export class PublicService {
         },
         statusHistory: {
           orderBy: { createdAt: 'asc' },
-          select: { toStatus: true, createdAt: true },
+          select: { toStatus: true, createdAt: true, warrantyCaseId: true },
+        },
+        // Ramas de garantía. El motivo interno no se publica.
+        warrantyCases: {
+          orderBy: { sequence: 'asc' },
+          select: {
+            id: true,
+            sequence: true,
+            status: true,
+            openedAt: true,
+            resolvedAt: true,
+            solution: true,
+            recommendations: true,
+            surchargePaid: true,
+          },
         },
         parts: {
           select: {
@@ -84,7 +98,11 @@ export class PublicService {
             // que le costó al taller y no sale de aquí.
             unitPrice: true,
             lineTotal: true,
+            id: true,
+            warrantyCaseId: true,
+            replacesPartId: true,
           },
+          orderBy: { createdAt: 'asc' },
         },
         warranties: {
           select: {
@@ -142,7 +160,21 @@ export class PublicService {
         },
         statusHistory: {
           orderBy: { createdAt: 'asc' },
-          select: { toStatus: true, createdAt: true },
+          select: { toStatus: true, createdAt: true, warrantyCaseId: true },
+        },
+        // Ramas de garantía. El motivo interno no se publica.
+        warrantyCases: {
+          orderBy: { sequence: 'asc' },
+          select: {
+            id: true,
+            sequence: true,
+            status: true,
+            openedAt: true,
+            resolvedAt: true,
+            solution: true,
+            recommendations: true,
+            surchargePaid: true,
+          },
         },
         parts: {
           select: {
@@ -155,7 +187,11 @@ export class PublicService {
             // que le costó al taller y no sale de aquí.
             unitPrice: true,
             lineTotal: true,
+            id: true,
+            warrantyCaseId: true,
+            replacesPartId: true,
           },
+          orderBy: { createdAt: 'asc' },
         },
         warranties: {
           select: {
@@ -342,7 +378,21 @@ export class PublicService {
       thumbnailUrl: string | null;
       caption: string | null;
     }>;
-    statusHistory: Array<{ toStatus: OrderStatus; createdAt: Date }>;
+    statusHistory: Array<{
+      toStatus: OrderStatus;
+      createdAt: Date;
+      warrantyCaseId: string | null;
+    }>;
+    warrantyCases: Array<{
+      id: string;
+      sequence: number;
+      status: string;
+      openedAt: Date;
+      resolvedAt: Date | null;
+      solution: string | null;
+      recommendations: string | null;
+      surchargePaid: boolean | null;
+    }>;
     parts: Array<{
       description: string;
       quantity: number;
@@ -351,6 +401,9 @@ export class PublicService {
       warrantyMonths: number;
       unitPrice: Prisma.Decimal;
       lineTotal: Prisma.Decimal;
+      id: string;
+      warrantyCaseId: string | null;
+      replacesPartId: string | null;
     }>;
     warranties: Array<{
       code: string;
@@ -414,21 +467,66 @@ export class PublicService {
       updates: orden.notes.map((n) => ({ message: n.body, at: n.createdAt })),
       photos: orden.evidences,
 
-      timeline: orden.statusHistory.map((h) => ({
-        status: h.toStatus,
-        label: ETIQUETAS_ESTADO_PUBLICAS[h.toStatus],
-        at: h.createdAt,
+      // Trabajo original. Lo de cada garantía va en su propia rama.
+      timeline: orden.statusHistory
+        .filter((h) => !h.warrantyCaseId)
+        .map((h) => ({
+          status: h.toStatus,
+          label: ETIQUETAS_ESTADO_PUBLICAS[h.toStatus],
+          at: h.createdAt,
+        })),
+
+      warrantyBranches: orden.warrantyCases.map((c) => ({
+        sequence: c.sequence,
+        isOpen: c.status === 'OPEN',
+        openedAt: c.openedAt,
+        resolvedAt: c.resolvedAt,
+        solution: c.solution,
+        recommendations: c.recommendations,
+        // Lo que el cliente paga de más en esta garantía y si ya lo pagó.
+        surchargeTotal: this.money.toNumber(
+          orden.parts
+            .filter((p) => p.warrantyCaseId === c.id)
+            .reduce((suma, p) => suma.add(p.lineTotal), new Prisma.Decimal(0)),
+        ),
+        surchargePaid: c.surchargePaid === true,
+        timeline: orden.statusHistory
+          .filter((h) => h.warrantyCaseId === c.id)
+          .map((h, indice) => ({
+            status: h.toStatus,
+            // El primer movimiento es el reingreso: se nombra así.
+            label:
+              indice === 0
+                ? 'Reingreso por garantía — en revisión'
+                : ETIQUETAS_ESTADO_PUBLICAS[h.toStatus],
+            at: h.createdAt,
+          })),
       })),
 
-      installedParts: orden.parts.map((p) => ({
-        description: p.description,
-        quantity: p.quantity,
-        condition: p.condition,
-        hasWarranty: p.hasWarranty,
-        warrantyMonths: p.warrantyMonths,
-        unitPrice: this.money.toNumber(p.unitPrice),
-        lineTotal: this.money.toNumber(p.lineTotal),
-      })),
+      // Los ids internos no salen: cada pieza se identifica por su
+      // posición, y un reemplazo apunta a la posición de la que sustituye.
+      installedParts: orden.parts.map((p) => {
+        const sustituida = p.replacesPartId
+          ? orden.parts.findIndex((otra) => otra.id === p.replacesPartId)
+          : -1;
+        const caso = p.warrantyCaseId
+          ? orden.warrantyCases.find((c) => c.id === p.warrantyCaseId)
+          : undefined;
+
+        return {
+          ref: orden.parts.indexOf(p),
+          description: p.description,
+          quantity: p.quantity,
+          condition: p.condition,
+          hasWarranty: p.hasWarranty,
+          warrantyMonths: p.warrantyMonths,
+          unitPrice: this.money.toNumber(p.unitPrice),
+          lineTotal: this.money.toNumber(p.lineTotal),
+          isWarrantyReplacement: !!p.warrantyCaseId,
+          warrantySequence: caso?.sequence ?? null,
+          replacesRef: sustituida >= 0 ? sustituida : null,
+        };
+      }),
 
       warranties: orden.warranties.map((w) => ({
         code: w.code,

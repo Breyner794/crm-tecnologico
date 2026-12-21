@@ -358,6 +358,46 @@ export class DeliverOrderDto {
   note?: string;
 }
 
+// ---------------------------------------------------------------------
+//  Garantía: reapertura de una orden entregada
+// ---------------------------------------------------------------------
+
+export class ReopenForWarrantyDto {
+  @ApiProperty({
+    description:
+      'Por qué el equipo vuelve por garantía. Mínimo 100 caracteres: qué falla trae, ' +
+      'desde cuándo y qué relación tiene con el trabajo entregado.',
+  })
+  @Transform(recortar)
+  @IsString()
+  @MinLength(100, {
+    message: 'Explica con detalle por qué el equipo vuelve por garantía',
+  })
+  @MaxLength(20000)
+  reason: string;
+}
+
+/** Trabajo técnico de la garantía. No toca el diagnóstico original. */
+export class UpdateWarrantyCaseDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(8000)
+  diagnosis?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(8000)
+  solution?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(8000)
+  recommendations?: string;
+}
+
 export class CancelOrderDto {
   @ApiProperty({ description: 'Motivo de la cancelación' })
   @IsString()
@@ -478,7 +518,9 @@ export class AddOrderPartDto {
   priceTier?: PriceTier;
 
   @ApiPropertyOptional({
-    description: 'Precio manual. Se valida contra el mínimo autorizado del nivel.',
+    description:
+      'Precio manual. Se valida contra el mínimo autorizado del nivel. En garantía es ' +
+      'el excedente por unidad que paga el cliente (0 = sin cargo).',
   })
   @IsOptional()
   @Type(() => Number)
@@ -518,6 +560,15 @@ export class AddOrderPartDto {
   @IsString()
   @MaxLength(400)
   warrantyNote?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Solo en garantía: componente instalado que esta pieza reemplaza. ' +
+      'Se omite si la pieza se agrega sin sustituir otra.',
+  })
+  @IsOptional()
+  @IsUUID('4')
+  replacesPartId?: string;
 
   @ApiPropertyOptional({
     default: true,

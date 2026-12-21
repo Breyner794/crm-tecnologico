@@ -15,6 +15,7 @@ import {
   ServiceKind,
   StockMovementType,
   UserRole,
+  WarrantyCaseStatus,
 } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service';
@@ -32,7 +33,10 @@ import {
   ESTADOS_SIN_CAMBIOS_DE_COMPONENTES,
   ESTADOS_QUE_EXIGEN_RESPONSABLE,
   ETIQUETAS_ESTADO,
+  MIN_CARACTERES_ENTREGA_GARANTIA,
+  MIN_CARACTERES_GARANTIA,
   TRANSICIONES_PERMITIDAS,
+  contarCaracteres,
 } from './orders.constants';
 import {
   AddOrderPartDto,
@@ -44,8 +48,10 @@ import {
   CreateOrderNoteDto,
   DeliverOrderDto,
   QueryOrdersDto,
+  ReopenForWarrantyDto,
   UpdateOrderAdminDto,
   UpdateOrderTechnicalDto,
+  UpdateWarrantyCaseDto,
 } from './dto/order.dto';
 
 @Injectable()
@@ -302,6 +308,10 @@ export class OrdersService {
           include: { changedBy: { select: { id: true, fullName: true } } },
         },
         warranties: { orderBy: { startsAt: 'desc' } },
+        warrantyCases: {
+          orderBy: { sequence: 'asc' },
+          include: { openedBy: { select: { id: true, fullName: true } } },
+        },
       },
     });
 
@@ -378,6 +388,7 @@ export class OrdersService {
     actor: AuthenticatedUser,
   ) {
     const orden = await this.loadEditable(id);
+    await this.assertSinGarantias(id, orden.orderNumber);
 
     const actualizada = await this.prisma.serviceOrder.update({
       where: { id },
@@ -417,6 +428,7 @@ export class OrdersService {
   /** Campos administrativos: datos de recepción, costos y cobro. */
   async updateAdmin(id: string, dto: UpdateOrderAdminDto, actor: AuthenticatedUser) {
     const orden = await this.loadEditable(id);
+    await this.assertSinGarantias(id, orden.orderNumber);
 
     if (dto.equipmentId && dto.equipmentId !== orden.equipmentId) {
       const equipo = await this.prisma.equipment.findUnique({
@@ -495,6 +507,179 @@ export class OrdersService {
   }
 
   // ==================================================================
+  //  Garantía: reapertura de una orden entregada
+  // ==================================================================
+
+  /**
+   * Reabre una orden entregada para atender una garantía.
+   *
+   * Lo entregado no se modifica: diagnóstico, solución, componentes y
+   * evidencias quedan como historial. La garantía abre una rama propia
+   * (OrderWarrantyCase) a la que se cuelgan el trabajo nuevo, las piezas
+   * de reemplazo y los movimientos de estado.
+   */
+  async reopenForWarranty(
+    id: string,
+    dto: ReopenForWarrantyDto,
+    actor: AuthenticatedUser,
+  ) {
+    const orden = await this.prisma.serviceOrder.findUnique({
+      where: { id },
+      include: {
+        customer: { select: { id: true, fullName: true, code: true } },
+        equipment: {
+          select: { type: true, brand: true, model: true, serialNumber: true },
+        },
+        assignedTo: { select: { id: true, fullName: true } },
+        _count: { select: { warrantyCases: true } },
+      },
+    });
+
+    if (!orden || orden.deletedAt) throw new NotFoundException('La orden no existe');
+
+    if (orden.status !== OrderStatus.DELIVERED) {
+      throw new BadRequestException(
+        `Solo se reabre por garantía una orden entregada. La orden ${orden.orderNumber} ` +
+          `está en estado "${ETIQUETAS_ESTADO[orden.status]}".`,
+      );
+    }
+
+    const caracteres = contarCaracteres(dto.reason);
+    if (caracteres < MIN_CARACTERES_GARANTIA) {
+      throw new BadRequestException(
+        `El motivo de la garantía necesita al menos ${MIN_CARACTERES_GARANTIA} caracteres ` +
+          `(lleva ${caracteres}). Describe qué falla trae el equipo, desde cuándo y qué ` +
+          `relación tiene con el trabajo entregado.`,
+      );
+    }
+
+    const secuencia = orden._count.warrantyCases + 1;
+
+    const caso = await this.prisma.$transaction(async (tx) => {
+      const creado = await tx.orderWarrantyCase.create({
+        data: {
+          orderId: id,
+          sequence: secuencia,
+          reason: dto.reason,
+          openedById: actor.id,
+        },
+      });
+
+      // Vuelve al banco en diagnóstico. Las fechas de la entrega original
+      // se conservan: la nueva entrega queda en el registro de la garantía.
+      await tx.serviceOrder.update({
+        where: { id },
+        data: { status: OrderStatus.DIAGNOSING },
+      });
+
+      await tx.orderStatusHistory.create({
+        data: {
+          orderId: id,
+          fromStatus: OrderStatus.DELIVERED,
+          toStatus: OrderStatus.DIAGNOSING,
+          note: `Reingreso por garantía #${secuencia}`,
+          changedById: actor.id,
+          warrantyCaseId: creado.id,
+        },
+      });
+
+      return creado;
+    });
+
+    await this.audit.record({
+      action: 'order.warranty_reopened',
+      entity: 'ServiceOrder',
+      entityId: id,
+      summary:
+        `Orden ${orden.orderNumber} reabierta por garantía #${secuencia} ` +
+        `(cliente ${orden.customer.fullName})`,
+      before: { status: orden.status },
+      after: {
+        status: OrderStatus.DIAGNOSING,
+        warrantyCaseId: caso.id,
+        characters: caracteres,
+      },
+      actorId: actor.id,
+      actorEmail: actor.email,
+      actorRole: actor.role,
+    });
+
+    void this.mail.sendOrderStatusNotice({
+      orderNumber: orden.orderNumber,
+      customerName: orden.customer.fullName,
+      status: OrderStatus.DIAGNOSING,
+      statusLabel: ETIQUETAS_ESTADO.DIAGNOSING,
+      equipment: this.describeEquipment(orden.equipment),
+      technicianName: orden.assignedTo?.fullName,
+      note: `Tu equipo ingresó por garantía (#${secuencia}).`,
+      trackingUrl: this.buildTrackingUrl(orden.publicToken),
+    });
+
+    void this.search.indexOrder({
+      ...orden,
+      status: OrderStatus.DIAGNOSING,
+    });
+
+    return this.findOne(id, actor);
+  }
+
+  /** Diagnóstico, solución y recomendaciones de la garantía abierta. */
+  async updateWarrantyCase(
+    id: string,
+    caseId: string,
+    dto: UpdateWarrantyCaseDto,
+    actor: AuthenticatedUser,
+  ) {
+    const caso = await this.prisma.orderWarrantyCase.findUnique({
+      where: { id: caseId },
+      include: { order: { select: { orderNumber: true, status: true } } },
+    });
+
+    if (!caso || caso.orderId !== id) {
+      throw new NotFoundException('La garantía no existe en esta orden');
+    }
+
+    if (caso.status !== WarrantyCaseStatus.OPEN) {
+      throw new ConflictException(
+        `La garantía #${caso.sequence} ya se entregó y su registro quedó cerrado.`,
+      );
+    }
+
+    const actualizado = await this.prisma.orderWarrantyCase.update({
+      where: { id: caseId },
+      data: {
+        diagnosis: dto.diagnosis,
+        solution: dto.solution,
+        recommendations: dto.recommendations,
+      },
+    });
+
+    await this.audit.record({
+      action: 'order.warranty_work_updated',
+      entity: 'ServiceOrder',
+      entityId: id,
+      summary:
+        `Se actualizó el trabajo de la garantía #${caso.sequence} de la orden ` +
+        `${caso.order.orderNumber}`,
+      before: {
+        diagnosis: caso.diagnosis,
+        solution: caso.solution,
+        recommendations: caso.recommendations,
+      },
+      after: {
+        diagnosis: actualizado.diagnosis,
+        solution: actualizado.solution,
+        recommendations: actualizado.recommendations,
+      },
+      actorId: actor.id,
+      actorEmail: actor.email,
+      actorRole: actor.role,
+    });
+
+    return this.findOne(id, actor);
+  }
+
+  // ==================================================================
   //  Estados
   // ==================================================================
 
@@ -538,20 +723,29 @@ export class OrdersService {
     this.assertTransition(orden.status, dto.status);
     this.assertHasResponsible(dto.status, orden.assignedToId, orden.orderNumber);
 
+    const caso = await this.casoAbierto(id);
+
     // Cerrar sin diagnóstico ni solución deja la orden sin el registro de
     // lo que se hizo, que es justo lo que este sistema busca conservar.
+    // En garantía se exige el trabajo de la garantía, no el original.
     if (dto.status === OrderStatus.COMPLETED) {
+      const fuente = caso ?? orden;
       const faltantes: string[] = [];
-      if (!orden.diagnosis?.trim()) faltantes.push('el diagnóstico');
-      if (!orden.solution?.trim()) faltantes.push('la solución aplicada');
+      if (!fuente.diagnosis?.trim()) faltantes.push('el diagnóstico');
+      if (!fuente.solution?.trim()) faltantes.push('la solución aplicada');
 
       if (faltantes.length > 0) {
         throw new BadRequestException(
-          `No se puede completar la orden ${orden.orderNumber} sin registrar ` +
+          (caso
+            ? `No se puede completar la garantía #${caso.sequence} de la orden ` +
+              `${orden.orderNumber} sin registrar `
+            : `No se puede completar la orden ${orden.orderNumber} sin registrar `) +
             `${faltantes.join(' y ')}.`,
         );
       }
     }
+
+    const ahora = new Date();
 
     const actualizada = await this.prisma.$transaction(async (tx) => {
       const resultado = await tx.serviceOrder.update({
@@ -559,11 +753,18 @@ export class OrdersService {
         data: {
           status: dto.status,
           startedAt:
-            orden.startedAt ??
-            (this.esEstadoDeTrabajo(dto.status) ? new Date() : undefined),
-          completedAt: dto.status === OrderStatus.COMPLETED ? new Date() : undefined,
+            orden.startedAt ?? (this.esEstadoDeTrabajo(dto.status) ? ahora : undefined),
+          // La fecha de la orden original no se pisa con la de la garantía.
+          completedAt: dto.status === OrderStatus.COMPLETED && !caso ? ahora : undefined,
         },
       });
+
+      if (caso) {
+        await tx.orderWarrantyCase.update({
+          where: { id: caso.id },
+          data: { completedAt: dto.status === OrderStatus.COMPLETED ? ahora : null },
+        });
+      }
 
       await tx.orderStatusHistory.create({
         data: {
@@ -572,6 +773,7 @@ export class OrdersService {
           toStatus: dto.status,
           note: dto.note,
           changedById: actor.id,
+          warrantyCaseId: caso?.id,
         },
       });
 
@@ -579,9 +781,12 @@ export class OrdersService {
     });
 
     // Al completar se emiten las garantías de los componentes instalados
-    // y de la mano de obra.
+    // y de la mano de obra. En garantía, las de las piezas de reemplazo.
     if (dto.status === OrderStatus.COMPLETED) {
-      await this.warranties.issueForOrder(id);
+      await this.warranties.issueForOrder(
+        id,
+        caso ? { startsAt: ahora, warrantyCaseId: caso.id } : undefined,
+      );
     }
 
     await this.audit.record({
@@ -667,6 +872,8 @@ export class OrdersService {
 
     await this.assertAssignable(destino);
 
+    const caso = await this.casoAbierto(id);
+
     const actualizada = await this.prisma.$transaction(async (tx) => {
       const resultado = await tx.serviceOrder.update({
         where: { id },
@@ -684,6 +891,7 @@ export class OrdersService {
               ? `${actor.fullName} tomó la orden`
               : `Asignada a ${resultado.assignedTo?.fullName}`,
           changedById: actor.id,
+          warrantyCaseId: caso?.id,
         },
       });
 
@@ -742,18 +950,65 @@ export class OrdersService {
       orden.orderNumber,
     );
 
-    await this.prisma.$transaction(async (tx) => {
-      await tx.serviceOrder.update({
-        where: { id },
-        data: {
-          status: OrderStatus.DELIVERED,
-          deliveredAt: new Date(),
-          deliveredToName: dto.deliveredToName,
-          signatureUrl: dto.signatureUrl,
-          isPaid: dto.isPaid ?? true,
-          paymentMethod: dto.paymentMethod ?? orden.paymentMethod,
-        },
+    const caso = await this.casoAbierto(id);
+    const ahora = new Date();
+
+    // En una garantía el cobro original ya se hizo: la observación es lo
+    // único que deja constancia de qué pasó esta vez (excedente pagado o
+    // no, cómo se resolvió), así que es obligatoria.
+    let excedente = new Prisma.Decimal(0);
+    if (caso) {
+      const nota = (dto.note ?? '').trim();
+      if (contarCaracteres(nota) < MIN_CARACTERES_ENTREGA_GARANTIA) {
+        throw new BadRequestException(
+          `Al entregar la garantía #${caso.sequence} la observación es obligatoria ` +
+            `(mínimo ${MIN_CARACTERES_ENTREGA_GARANTIA} caracteres): indica si el ` +
+            `cliente pagó un excedente y cómo quedó resuelta.`,
+        );
+      }
+
+      const suma = await this.prisma.orderPart.aggregate({
+        where: { warrantyCaseId: caso.id },
+        _sum: { lineTotal: true },
       });
+      excedente = suma._sum.lineTotal ?? excedente;
+    }
+    const hayExcedente = excedente.greaterThan(0);
+
+    await this.prisma.$transaction(async (tx) => {
+      if (caso) {
+        // Entrega de una garantía: se cierra su rama. La entrega y el
+        // cobro originales quedan como estaban.
+        await tx.serviceOrder.update({
+          where: { id },
+          data: { status: OrderStatus.DELIVERED },
+        });
+
+        await tx.orderWarrantyCase.update({
+          where: { id: caso.id },
+          data: {
+            status: WarrantyCaseStatus.RESOLVED,
+            resolvedAt: ahora,
+            deliveredToName: dto.deliveredToName,
+            deliveryNote: dto.note!.trim(),
+            surchargePaid: hayExcedente ? (dto.isPaid ?? true) : null,
+            surchargePaymentMethod:
+              hayExcedente && (dto.isPaid ?? true) ? (dto.paymentMethod ?? null) : null,
+          },
+        });
+      } else {
+        await tx.serviceOrder.update({
+          where: { id },
+          data: {
+            status: OrderStatus.DELIVERED,
+            deliveredAt: ahora,
+            deliveredToName: dto.deliveredToName,
+            signatureUrl: dto.signatureUrl,
+            isPaid: dto.isPaid ?? true,
+            paymentMethod: dto.paymentMethod ?? orden.paymentMethod,
+          },
+        });
+      }
 
       await tx.orderStatusHistory.create({
         data: {
@@ -762,6 +1017,7 @@ export class OrdersService {
           toStatus: OrderStatus.DELIVERED,
           note: `Entregado a ${dto.deliveredToName}` + (dto.note ? `. ${dto.note}` : ''),
           changedById: actor.id,
+          warrantyCaseId: caso?.id,
         },
       });
     });
@@ -771,8 +1027,9 @@ export class OrdersService {
       entity: 'ServiceOrder',
       entityId: id,
       summary:
-        `Orden ${orden.orderNumber} entregada a ${dto.deliveredToName} ` +
-        `(cliente ${orden.customer.fullName})`,
+        `Orden ${orden.orderNumber} ` +
+        (caso ? `(garantía #${caso.sequence}) ` : '') +
+        `entregada a ${dto.deliveredToName} (cliente ${orden.customer.fullName})`,
       after: { deliveredToName: dto.deliveredToName, isPaid: dto.isPaid ?? true },
       actorId: actor.id,
       actorEmail: actor.email,
@@ -811,6 +1068,15 @@ export class OrdersService {
         `La orden ${orden.orderNumber} ya está ${ETIQUETAS_ESTADO[
           orden.status
         ].toLowerCase()}`,
+      );
+    }
+
+    // Cancelar devolvería al inventario piezas que el cliente ya se llevó.
+    const caso = await this.casoAbierto(id);
+    if (caso) {
+      throw new ConflictException(
+        `La orden ${orden.orderNumber} está en garantía (#${caso.sequence}). Una garantía ` +
+          `no se cancela: complétala y entrégala, dejando en la solución lo que se resolvió.`,
       );
     }
 
@@ -957,10 +1223,12 @@ export class OrdersService {
 
   async addEvidence(id: string, dto: CreateOrderEvidenceDto, actor: AuthenticatedUser) {
     const orden = await this.loadEditable(id);
+    const caso = await this.casoAbierto(id);
 
     const evidencia = await this.prisma.orderEvidence.create({
       data: {
         orderId: id,
+        warrantyCaseId: caso?.id,
         kind: dto.kind,
         fileUrl: dto.fileUrl,
         fileName: dto.fileName,
@@ -990,11 +1258,45 @@ export class OrdersService {
   async removeEvidence(orderId: string, evidenceId: string, actor: AuthenticatedUser) {
     const evidencia = await this.prisma.orderEvidence.findUnique({
       where: { id: evidenceId },
-      select: { id: true, orderId: true, uploadedById: true, kind: true },
+      select: {
+        id: true,
+        orderId: true,
+        uploadedById: true,
+        kind: true,
+        warrantyCaseId: true,
+        order: {
+          select: {
+            status: true,
+            orderNumber: true,
+            warrantyCases: { select: { id: true, status: true } },
+          },
+        },
+      },
     });
 
     if (!evidencia || evidencia.orderId !== orderId) {
       throw new NotFoundException('La evidencia no existe en esta orden');
+    }
+
+    if (ESTADOS_CERRADOS.includes(evidencia.order.status)) {
+      throw new ConflictException(
+        `La orden ${evidencia.order.orderNumber} está cerrada: sus evidencias ya no se eliminan.`,
+      );
+    }
+
+    // Con la orden reabierta por garantía, lo que se subió antes es la
+    // prueba de lo entregado: solo se borra lo subido en la garantía abierta.
+    if (evidencia.order.warrantyCases.length > 0) {
+      const abierto = evidencia.order.warrantyCases.find(
+        (c) => c.status === WarrantyCaseStatus.OPEN,
+      );
+
+      if (!abierto || evidencia.warrantyCaseId !== abierto.id) {
+        throw new ConflictException(
+          'Esta evidencia es anterior a la garantía y forma parte del historial de la ' +
+            'orden: no se puede eliminar. Solo se borran las subidas en la garantía en curso.',
+        );
+      }
     }
 
     if (actor.role !== UserRole.ADMIN && evidencia.uploadedById !== actor.id) {
@@ -1050,6 +1352,45 @@ export class OrdersService {
       );
     }
 
+    // Con la orden reabierta, toda pieza nueva es un reemplazo de la
+    // garantía. Por defecto no se cobra; si el cliente elige una pieza
+    // mejor, se registra el excedente. Nunca altera lo ya facturado.
+    const caso = await this.casoAbierto(id);
+
+    if (dto.replacesPartId) {
+      if (!caso) {
+        throw new BadRequestException(
+          'Solo en una garantía se indica qué componente instalado se reemplaza',
+        );
+      }
+
+      const original = await this.prisma.orderPart.findUnique({
+        where: { id: dto.replacesPartId },
+        select: { orderId: true, warrantyCaseId: true, description: true },
+      });
+
+      if (!original || original.orderId !== id) {
+        throw new BadRequestException('El componente a reemplazar no es de esta orden');
+      }
+
+      if (original.warrantyCaseId === caso.id) {
+        throw new BadRequestException(
+          `${original.description} se puso en esta misma garantía: retíralo en lugar ` +
+            `de reemplazarlo.`,
+        );
+      }
+
+      const yaReemplazado = await this.prisma.orderPart.count({
+        where: { replacesPartId: dto.replacesPartId, warrantyCaseId: caso.id },
+      });
+
+      if (yaReemplazado > 0) {
+        throw new ConflictException(
+          `${original.description} ya tiene un reemplazo registrado en esta garantía`,
+        );
+      }
+    }
+
     const cantidad = dto.quantity ?? 1;
     const tier = dto.priceTier ?? orden.customer.defaultPriceTier;
 
@@ -1089,13 +1430,15 @@ export class OrdersService {
         mesesGarantia = dto.warrantyMonths ?? articulo.warrantyMonths;
         tieneGarantia = dto.hasWarranty ?? articulo.hasWarranty;
 
-        const { unitPrice: precioResuelto } = this.money.resolveUnitPrice({
-          item: articulo,
-          tier,
-          manualPrice: dto.unitPrice,
-          actorRole: actor.role,
-        });
-        unitPrice = precioResuelto;
+        if (!caso) {
+          const { unitPrice: precioResuelto } = this.money.resolveUnitPrice({
+            item: articulo,
+            tier,
+            manualPrice: dto.unitPrice,
+            actorRole: actor.role,
+          });
+          unitPrice = precioResuelto;
+        }
 
         if (descontar) {
           const nuevoSaldo = articulo.stockQty - cantidad;
@@ -1113,7 +1456,9 @@ export class OrdersService {
               balanceAfter: nuevoSaldo,
               unitCost: articulo.costPrice,
               reference: orden.orderNumber,
-              note: `Instalado en la orden ${orden.orderNumber}`,
+              note: caso
+                ? `Reemplazo por garantía #${caso.sequence} de la orden ${orden.orderNumber}`
+                : `Instalado en la orden ${orden.orderNumber}`,
               serialNumbers: dto.serialNumber
                 ? ([dto.serialNumber] as Prisma.InputJsonValue)
                 : undefined,
@@ -1124,11 +1469,18 @@ export class OrdersService {
         }
       }
 
+      // En garantía el precio es el excedente que paga el cliente por
+      // unidad (0 si la garantía lo cubre todo). No es un precio de lista,
+      // así que no se valida contra el mínimo del catálogo.
+      if (caso) unitPrice = new Prisma.Decimal(dto.unitPrice ?? 0);
+
       const totales = this.money.lineTotals({ unitPrice, unitCost, quantity: cantidad });
 
       return tx.orderPart.create({
         data: {
           orderId: id,
+          warrantyCaseId: caso?.id,
+          replacesPartId: caso ? dto.replacesPartId : undefined,
           inventoryItemId: dto.inventoryItemId,
           description: descripcion,
           sku,
@@ -1191,6 +1543,16 @@ export class OrdersService {
           ? 'La orden ya está completada y sus garantías emitidas: para quitar un ' +
               'componente, devuélvela a reparación.'
           : 'No se pueden quitar componentes de una orden entregada o cancelada',
+      );
+    }
+
+    // En garantía, los componentes instalados son historial: solo se
+    // retiran las piezas puestas en la garantía en curso.
+    const caso = await this.casoAbierto(orderId);
+    if (caso && parte.warrantyCaseId !== caso.id) {
+      throw new ConflictException(
+        `${parte.description} se entregó con la orden y forma parte de su historial: ` +
+          `no se retira. Si hay que cambiarlo, registra un componente de reemplazo.`,
       );
     }
 
@@ -1296,7 +1658,8 @@ export class OrdersService {
       select: {
         laborCost: true,
         discount: true,
-        parts: { select: { lineTotal: true } },
+        // Las piezas de garantía no se le cobran al cliente.
+        parts: { where: { warrantyCaseId: null }, select: { lineTotal: true } },
       },
     });
 
@@ -1335,6 +1698,29 @@ export class OrdersService {
     }
 
     return orden;
+  }
+
+  /** Garantía en curso de la orden, si la hay. */
+  private casoAbierto(orderId: string) {
+    return this.prisma.orderWarrantyCase.findFirst({
+      where: { orderId, status: WarrantyCaseStatus.OPEN },
+    });
+  }
+
+  /**
+   * Una orden que ya pasó por garantía conserva intacto lo entregado:
+   * el diagnóstico, la solución, la recepción y los importes originales
+   * no se reescriben. El trabajo nuevo va en el registro de la garantía.
+   */
+  private async assertSinGarantias(orderId: string, orderNumber: string): Promise<void> {
+    const garantias = await this.prisma.orderWarrantyCase.count({ where: { orderId } });
+
+    if (garantias > 0) {
+      throw new ConflictException(
+        `La orden ${orderNumber} ya se entregó y se reabrió por garantía: sus datos ` +
+          `originales quedan como historial. Registra el trabajo en la garantía.`,
+      );
+    }
   }
 
   private assertTransition(desde: OrderStatus, hacia: OrderStatus): void {
@@ -1504,12 +1890,17 @@ export class OrdersService {
           include: { changedBy: { select: { id: true; fullName: true } } };
         };
         warranties: true;
+        warrantyCases: {
+          include: { openedBy: { select: { id: true; fullName: true } } };
+        };
       };
     }>,
     actor: AuthenticatedUser,
   ) {
     const esAdmin = actor.role === UserRole.ADMIN;
     const abierta = !ESTADOS_CERRADOS.includes(orden.status);
+    const garantiaAbierta =
+      orden.warrantyCases.find((c) => c.status === WarrantyCaseStatus.OPEN) ?? null;
 
     const cliente = esAdmin
       ? orden.customer
@@ -1600,6 +1991,8 @@ export class OrdersService {
         addedBy: p.addedBy,
         inventoryItem: p.inventoryItem,
         createdAt: p.createdAt,
+        warrantyCaseId: p.warrantyCaseId,
+        replacesPartId: p.replacesPartId,
         ...(esAdmin ? { unitCost: this.money.toNumber(p.unitCost) } : {}),
       })),
       statusHistory: orden.statusHistory.map((h) => ({
@@ -1608,6 +2001,30 @@ export class OrdersService {
         toLabel: ETIQUETAS_ESTADO[h.toStatus],
       })),
       warranties: orden.warranties,
+      warrantyCases: orden.warrantyCases.map((c) => ({
+        id: c.id,
+        sequence: c.sequence,
+        status: c.status,
+        reason: c.reason,
+        diagnosis: c.diagnosis,
+        solution: c.solution,
+        recommendations: c.recommendations,
+        openedBy: c.openedBy,
+        openedAt: c.openedAt,
+        completedAt: c.completedAt,
+        resolvedAt: c.resolvedAt,
+        deliveredToName: c.deliveredToName,
+        deliveryNote: c.deliveryNote,
+        surchargePaid: c.surchargePaid,
+        surchargePaymentMethod: c.surchargePaymentMethod,
+        // Lo que el cliente paga de más por elegir piezas mejores.
+        surchargeTotal: this.money.toNumber(
+          orden.parts
+            .filter((p) => p.warrantyCaseId === c.id)
+            .reduce((acc, p) => acc.add(p.lineTotal), new Prisma.Decimal(0)),
+        ),
+      })),
+      activeWarrantyCaseId: garantiaAbierta?.id ?? null,
 
       trackingUrl: esAdmin ? this.buildTrackingUrl(orden.publicToken) : undefined,
       createdAt: orden.createdAt,

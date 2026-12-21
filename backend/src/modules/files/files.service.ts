@@ -177,6 +177,19 @@ export class FilesService {
     };
   }
 
+  /**
+   * Ruta absoluta de un archivo guardado, o `null` si no existe. Para
+   * quien necesita leerlo del disco directamente (el logo en los PDF).
+   */
+  absolutePath(rutaRelativa: string): string | null {
+    try {
+      const ruta = this.resolverRutaSegura(rutaRelativa);
+      return existsSync(ruta) ? ruta : null;
+    } catch {
+      return null;
+    }
+  }
+
   async remove(rutaRelativa: string): Promise<void> {
     const rutaSegura = this.resolverRutaSegura(rutaRelativa);
 

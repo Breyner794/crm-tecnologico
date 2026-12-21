@@ -5,18 +5,18 @@ import {
   ArrowLeft,
   ClipboardList,
   Copy,
-  FileText,
+  GitBranch,
   HandMetal,
   Link2,
+  Lock,
   PackageCheck,
-  Printer,
   Save,
   ShieldCheck,
   User,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { documentsApi, ordersApi, usersApi } from '@/api';
+import { ordersApi, usersApi } from '@/api';
 import { queryKeys } from '@/lib/query-client';
 import { useAuthStore } from '@/stores/auth-store';
 import { cn, daysSince, formatDate, formatDateTime, formatMoney } from '@/lib/utils';
@@ -60,10 +60,17 @@ import { LinkEquipmentDialog } from '@/components/orders/link-equipment-dialog';
 import { EditOrderDialog } from '@/components/orders/edit-order-dialog';
 import { EquipmentSpecs } from '@/components/customers/equipment-specs';
 import { OrderPartsSection } from '@/components/orders/order-parts-section';
+import { OrderDocumentsTab } from '@/components/orders/order-documents-tab';
 import { OrderEvidenceSection } from '@/components/orders/order-evidence-section';
 import { OrderNotesSection } from '@/components/orders/order-notes-section';
+import { WarrantyReopenDialog } from '@/components/orders/warranty-reopen-dialog';
+import {
+  OrderWarrantyWork,
+  WarrantyCaseBadge,
+} from '@/components/orders/order-warranty-work';
+import { HistoryBranches, type Hito } from '@/components/orders/history-branches';
 import { WhatsAppButton, useDatosTaller } from '@/components/shared/whatsapp-button';
-import type { IntakeAccessory } from '@/types';
+import type { IntakeAccessory, OrderStatusHistoryEntry } from '@/types';
 
 export function OrderDetailPage() {
   const { id = '' } = useParams();
@@ -148,6 +155,13 @@ export function OrderDetailPage() {
   }
 
   const cerrada = orden.status === 'DELIVERED' || orden.status === 'CANCELLED';
+  // Una orden que pasó por garantía conserva lo entregado tal cual: el
+  // trabajo nuevo se registra en la garantía, no encima del original.
+  const conGarantias = orden.warrantyCases.length > 0;
+  const garantiaActiva =
+    orden.warrantyCases.find((caso) => caso.id === orden.activeWarrantyCaseId) ?? null;
+  const trabajoOriginalFijo = cerrada || conGarantias;
+  const historialOriginal = orden.statusHistory.filter((h) => !h.warrantyCaseId);
   const haysCambiosSinGuardar =
     diagnostico !== null || solucion !== null || recomendaciones !== null;
   const accesorios = (orden.intakeAccessories ?? []) as IntakeAccessory[];
@@ -187,6 +201,9 @@ export function OrderDetailPage() {
               </h1>
               <OrderStatusBadge status={orden.status} label={orden.statusLabel} />
               <PriorityBadge priority={orden.priority} />
+              {garantiaActiva && (
+                <WarrantyCaseBadge sequence={garantiaActiva.sequence} open />
+              )}
               {orden.isOverdue && <Badge variant="destructive">Atrasada</Badge>}
             </div>
 
@@ -198,33 +215,6 @@ export function OrderDetailPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Documentos: el técnico también los imprime al entregar. */}
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void documentsApi.openIntake(orden.id)}
-                >
-                  <FileText />
-                  Recepción
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                Comprobante de cómo se recibió el equipo: accesorios, estado y notas del
-                cliente
-              </TooltipContent>
-            </Tooltip>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void documentsApi.openOrder(orden.id)}
-            >
-              <Printer />
-              Orden para el cliente
-            </Button>
-
             {/* Seguimiento manual: el mensaje se redacta aquí y se envía
                 desde WhatsApp. */}
             <WhatsAppButton
@@ -269,9 +259,16 @@ export function OrderDetailPage() {
               </Tooltip>
             )}
 
+            {/* Entregada: la única vía para volver a trabajarla es la garantía. */}
+            {esAdmin && orden.status === 'DELIVERED' && (
+              <WarrantyReopenDialog order={orden} onDone={invalidar} />
+            )}
+
             {!cerrada && (
               <>
-                {esAdmin && <EditOrderDialog order={orden} onDone={invalidar} />}
+                {esAdmin && !conGarantias && (
+                  <EditOrderDialog order={orden} onDone={invalidar} />
+                )}
 
                 <StatusChangeDialog order={orden} onDone={invalidar} />
 
@@ -279,7 +276,10 @@ export function OrderDetailPage() {
                   <DeliverOrderDialog order={orden} onDone={invalidar} />
                 )}
 
-                {esAdmin && <CancelOrderDialog order={orden} onDone={invalidar} />}
+                {/* Una garantía no se cancela: se completa y se entrega. */}
+                {esAdmin && !garantiaActiva && (
+                  <CancelOrderDialog order={orden} onDone={invalidar} />
+                )}
               </>
             )}
           </div>
@@ -360,6 +360,7 @@ export function OrderDetailPage() {
               </TabsTrigger>
               <TabsTrigger value="recepcion">Recepción</TabsTrigger>
               <TabsTrigger value="historial">Historial</TabsTrigger>
+              <TabsTrigger value="documentos">Documentos</TabsTrigger>
             </TabsList>
 
             {/* ---------- Trabajo técnico ---------- */}
@@ -375,12 +376,23 @@ export function OrderDetailPage() {
                 </CardContent>
               </Card>
 
+              <OrderWarrantyWork order={orden} onDone={invalidar} />
+
               <Card>
                 <CardHeader className="pb-3">
-                  <CardTitle>Diagnóstico, solución y recomendaciones</CardTitle>
+                  <CardTitle className="flex items-center gap-2">
+                    {conGarantias && <Lock className="size-4 text-muted-foreground" />}
+                    Diagnóstico, solución y recomendaciones
+                    {conGarantias && (
+                      <Badge variant="muted" className="font-normal">
+                        Entrega original
+                      </Badge>
+                    )}
+                  </CardTitle>
                   <p className="text-xs leading-relaxed text-muted-foreground">
-                    Para completar la orden hace falta registrar el diagnóstico y la
-                    solución. Es lo que queda como historial del equipo.
+                    {conGarantias
+                      ? 'Es lo que se entregó la primera vez. Queda fijo: el trabajo de la garantía se registra en su propia tarjeta.'
+                      : 'Para completar la orden hace falta registrar el diagnóstico y la solución. Es lo que queda como historial del equipo.'}
                   </p>
                 </CardHeader>
 
@@ -390,7 +402,7 @@ export function OrderDetailPage() {
                     <Textarea
                       id="diagnostico"
                       rows={4}
-                      disabled={cerrada}
+                      disabled={trabajoOriginalFijo}
                       placeholder="Qué falla tenía realmente el equipo, qué pruebas se hicieron y qué resultado dieron."
                       value={diagnostico ?? orden.diagnosis ?? ''}
                       onChange={(evento) => setDiagnostico(evento.target.value)}
@@ -402,7 +414,7 @@ export function OrderDetailPage() {
                     <Textarea
                       id="solucion"
                       rows={4}
-                      disabled={cerrada}
+                      disabled={trabajoOriginalFijo}
                       placeholder="Qué se reparó, reemplazó o configuró, y cómo se verificó que quedó bien."
                       value={solucion ?? orden.solution ?? ''}
                       onChange={(evento) => setSolucion(evento.target.value)}
@@ -416,7 +428,7 @@ export function OrderDetailPage() {
                     <Textarea
                       id="recomendaciones"
                       rows={3}
-                      disabled={cerrada}
+                      disabled={trabajoOriginalFijo}
                       placeholder="Qué debería hacer el cliente para que no se repita: respaldos, UPS, limpieza periódica…"
                       value={recomendaciones ?? orden.recommendations ?? ''}
                       onChange={(evento) => setRecomendaciones(evento.target.value)}
@@ -427,7 +439,7 @@ export function OrderDetailPage() {
                     </p>
                   </div>
 
-                  {!cerrada && (
+                  {!trabajoOriginalFijo && (
                     <div className="flex items-center justify-between gap-3 border-t pt-4">
                       <p className="text-xs text-muted-foreground">
                         {haysCambiosSinGuardar
@@ -557,15 +569,59 @@ export function OrderDetailPage() {
             </TabsContent>
 
             {/* ---------- Historial de estados ---------- */}
-            <TabsContent value="historial">
+            <TabsContent value="documentos">
+              <OrderDocumentsTab order={orden} />
+            </TabsContent>
+
+            <TabsContent value="historial" className="space-y-4">
+              {conGarantias && (
+                <Card className="overflow-hidden border-amber-500/30">
+                  <CardHeader className="pb-3">
+                    <CardTitle className="flex items-center gap-2">
+                      <GitBranch className="size-4 text-amber-600 dark:text-amber-400" />
+                      Línea de tiempo de garantías
+                    </CardTitle>
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      El tronco es la orden hasta su primera entrega. Cada vez que el
+                      equipo volvió por garantía se abre una rama con su propio recorrido.
+                    </p>
+                  </CardHeader>
+
+                  <CardContent>
+                    <HistoryBranches
+                      tronco={[...historialOriginal].reverse().map(hitoDesdeEntrada)}
+                      ramas={orden.warrantyCases.map((caso) => ({
+                        key: caso.id,
+                        sequence: caso.sequence,
+                        abierta: caso.status === 'OPEN',
+                        subtitulo:
+                          caso.status === 'OPEN'
+                            ? `Reabierta el ${formatDateTime(caso.openedAt)}`
+                            : `Del ${formatDate(caso.openedAt)} al ${formatDate(caso.resolvedAt!)}`,
+                        hitos: orden.statusHistory
+                          .filter((h) => h.warrantyCaseId === caso.id)
+                          .reverse()
+                          .map(hitoDesdeEntrada),
+                      }))}
+                    />
+                  </CardContent>
+                </Card>
+              )}
+
               <Card>
                 <CardHeader className="pb-3">
                   <CardTitle>Quién movió la orden y cuándo</CardTitle>
+                  {conGarantias && (
+                    <p className="text-xs text-muted-foreground">
+                      Solo el trabajo original. Los movimientos de cada garantía están en
+                      su rama.
+                    </p>
+                  )}
                 </CardHeader>
 
                 <CardContent>
                   <ol className="space-y-4">
-                    {orden.statusHistory.map((entrada, indice) => (
+                    {historialOriginal.map((entrada, indice) => (
                       <li key={entrada.id} className="flex gap-3">
                         <div className="flex flex-col items-center">
                           <div
@@ -574,7 +630,7 @@ export function OrderDetailPage() {
                               indice === 0 ? 'bg-primary' : 'bg-border',
                             )}
                           />
-                          {indice < orden.statusHistory.length - 1 && (
+                          {indice < historialOriginal.length - 1 && (
                             <div className="mt-1 w-px flex-1 bg-border" />
                           )}
                         </div>
@@ -721,7 +777,7 @@ export function OrderDetailPage() {
                 recibir: muchas veces el equipo no estaba registrado
                 todavía cuando se abrió la orden.
               */}
-              {esAdmin && !cerrada && (
+              {esAdmin && !cerrada && !conGarantias && (
                 <div className="border-t pt-3">
                   <LinkEquipmentDialog order={orden} onDone={invalidar} />
                 </div>
@@ -774,7 +830,7 @@ export function OrderDetailPage() {
             <CardHeader className="flex-row items-center justify-between space-y-0 pb-3">
               <CardTitle className="text-sm">Importes</CardTitle>
 
-              {esAdmin && !cerrada && (
+              {esAdmin && !cerrada && !conGarantias && (
                 <EditOrderDialog
                   order={orden}
                   onDone={invalidar}
@@ -785,8 +841,14 @@ export function OrderDetailPage() {
             </CardHeader>
 
             <CardContent className="space-y-2 text-sm">
-              <Fila label="Mano de obra" valor={formatMoney(orden.laborCost, orden.currency)} />
-              <Fila label="Componentes" valor={formatMoney(orden.partsCost, orden.currency)} />
+              <Fila
+                label="Mano de obra"
+                valor={formatMoney(orden.laborCost, orden.currency)}
+              />
+              <Fila
+                label="Componentes"
+                valor={formatMoney(orden.partsCost, orden.currency)}
+              />
 
               {orden.discount > 0 && (
                 <Fila
@@ -837,6 +899,23 @@ export function OrderDetailPage() {
                   valor={ETIQUETAS_FORMA_PAGO[orden.paymentMethod] ?? orden.paymentMethod}
                 />
               )}
+
+              {/* Excedentes de garantía: aparte del total ya facturado. */}
+              {orden.warrantyCases
+                .filter((caso) => caso.surchargeTotal > 0)
+                .map((caso) => (
+                  <div
+                    key={caso.id}
+                    className="flex items-center justify-between gap-2 rounded-md bg-amber-500/10 px-2.5 py-2"
+                  >
+                    <span className="text-xs font-medium text-amber-700 dark:text-amber-300">
+                      Excedente garantía #{caso.sequence}
+                    </span>
+                    <span className="font-mono text-sm font-semibold tabular-nums text-amber-700 dark:text-amber-300">
+                      {formatMoney(caso.surchargeTotal, orden.currency)}
+                    </span>
+                  </div>
+                ))}
             </CardContent>
           </Card>
 
@@ -911,6 +990,28 @@ export function OrderDetailPage() {
 
 // ---------------------------------------------------------------------
 
+/** Convierte un movimiento del historial en un hito de la línea de ramas. */
+function hitoDesdeEntrada(entrada: OrderStatusHistoryEntry): Hito {
+  const reasignacion = entrada.fromStatus === entrada.toStatus;
+
+  return {
+    key: entrada.id,
+    titulo: reasignacion ? (entrada.note ?? entrada.toLabel) : entrada.toLabel,
+    meta: (
+      <>
+        {formatDateTime(entrada.createdAt)}
+        {entrada.changedBy && ` · ${entrada.changedBy.fullName}`}
+      </>
+    ),
+    detalle:
+      entrada.note && !reasignacion ? (
+        <p className="mt-1.5 rounded-md bg-muted/60 px-2.5 py-1.5 text-xs leading-relaxed">
+          {entrada.note}
+        </p>
+      ) : undefined,
+  };
+}
+
 function Dato({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-0.5">
@@ -933,7 +1034,9 @@ function Fila({
 }) {
   return (
     <div className="flex items-center justify-between gap-2">
-      <span className={cn('text-xs', destacado ? 'font-medium' : 'text-muted-foreground')}>
+      <span
+        className={cn('text-xs', destacado ? 'font-medium' : 'text-muted-foreground')}
+      >
         {label}
       </span>
       <span

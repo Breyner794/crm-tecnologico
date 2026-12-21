@@ -6,12 +6,19 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { MoneyService } from '../../common/services/money.service';
 import { SettingsService } from '../settings/settings.service';
 import { TemplatesService } from '../templates/templates.service';
+import { FilesService } from '../files/files.service';
 import {
-  ETIQUETAS_ESTADO,
+  ETIQUETAS_EQUIPO,
   ETIQUETAS_PRIORIDAD,
   ETIQUETAS_TIPO_SERVICIO,
 } from '../orders/orders.constants';
 import { DatosEmpresa, PdfBuilder } from './pdf-builder';
+import {
+  DIRECCION_4TECH,
+  Formato4Tech,
+  GARANTIA_SALIDA,
+  TERMINOS_INGRESO,
+} from './formato-4tech';
 
 /** Accesorio entregado con el equipo, ya normalizado. */
 interface Accesorio {
@@ -25,12 +32,13 @@ interface Accesorio {
  *
  * Son tres y cada uno cumple una función distinta:
  *
- *  - Comprobante de recepción: se firma al dejar el equipo. Deja
- *    constancia de en qué estado llegó, qué accesorios traía y qué dijo
- *    el cliente. Es la defensa de ambas partes si luego hay discusión.
+ *  - Formato de ingreso: se entrega al dejar el equipo. Deja constancia
+ *    de en qué estado llegó, qué accesorios traía y qué falla reporta.
  *
- *  - Orden de servicio: se entrega al retirar. Dice qué se hizo, qué se
- *    instaló, qué garantía tiene cada cosa y cuánto se cobró.
+ *  - Formato de salida: se entrega al retirar. Dice qué se hizo, qué se
+ *    recomienda y cuánto se cobró.
+ *
+ *  Los dos siguen la plantilla impresa del taller (ver `formato-4tech`).
  *
  *  - Comprobante de venta: para la mercancía vendida, con su garantía.
  */
@@ -42,316 +50,263 @@ export class DocumentsService {
     private readonly settings: SettingsService,
     private readonly templates: TemplatesService,
     private readonly config: ConfigService,
+    private readonly files: FilesService,
   ) {}
 
   // ==================================================================
-  //  Comprobante de recepción
+  //  Formato de ingreso (recepción)
   // ==================================================================
 
+  /**
+   * Sin `garantia`, el ingreso del servicio original. Con el número de
+   * una garantía, el reingreso de esa garantía: la falla es el motivo
+   * con que se reabrió la orden.
+   */
   async buildIntakeReceipt(
     orderId: string,
+    garantia?: number,
   ): Promise<{ buffer: Buffer; fileName: string }> {
+    const orden = await this.cargarOrden(orderId);
+    const caso = this.casoDeGarantia(orden, garantia);
+
+    const pdf = new Formato4Tech({
+      title: `Formato de ingreso ${orden.orderNumber}${caso ? ` garantía #${caso.sequence}` : ''}`,
+      subject: 'Recepción de equipo para servicio técnico',
+      author: this.empresa().name,
+    });
+
+    pdf.encabezado({
+      logoPath: await this.logoPath(),
+      nombreTaller: this.empresa().name,
+      titulo: caso ? 'FORMATO DE INGRESO — GARANTÍA' : 'FORMATO DE INGRESO',
+      lineas: [
+        caso ? `${orden.orderNumber} · Garantía #${caso.sequence}` : orden.orderNumber,
+        `Emitido el ${this.fechaHora(caso ? caso.openedAt : orden.receivedAt)}`,
+      ],
+    });
+
+    this.bloquesComunes(pdf, orden, caso);
+
+    pdf.centrado([TERMINOS_INGRESO], 22).centrado([DIRECCION_4TECH], 0);
+
+    return {
+      buffer: await pdf.build(),
+      fileName: `ingreso_${orden.orderNumber}${this.sufijo(caso)}.pdf`,
+    };
+  }
+
+  // ==================================================================
+  //  Formato de salida (orden para el cliente)
+  // ==================================================================
+
+  /**
+   * Sin `garantia`, la salida del servicio original con su total. Con el
+   * número de una garantía, la salida de esa garantía: su trabajo, sus
+   * recomendaciones y solo el excedente que se cobró en ella.
+   */
+  async buildOrderDocument(
+    orderId: string,
+    garantia?: number,
+  ): Promise<{ buffer: Buffer; fileName: string }> {
+    const orden = await this.cargarOrden(orderId);
+    const caso = this.casoDeGarantia(orden, garantia);
+
+    const pdf = new Formato4Tech({
+      title: `Formato de salida ${orden.orderNumber}${caso ? ` garantía #${caso.sequence}` : ''}`,
+      subject: 'Entrega de equipo de servicio técnico',
+      author: this.empresa().name,
+    });
+
+    const entregado = caso ? caso.resolvedAt : orden.deliveredAt;
+
+    pdf.encabezado({
+      logoPath: await this.logoPath(),
+      nombreTaller: this.empresa().name,
+      titulo: caso ? 'FORMATO DE SALIDA — GARANTÍA' : 'FORMATO DE SALIDA',
+      lineas: [
+        caso ? `${orden.orderNumber} · Garantía #${caso.sequence}` : orden.orderNumber,
+        `Emitido el ${this.fechaHora(new Date())}`,
+        entregado ? `Entregado el ${this.fechaHora(entregado)}` : 'Pendiente de entrega',
+      ],
+    });
+
+    this.bloquesComunes(pdf, orden, caso);
+
+    if (caso) {
+      const excedente = orden.parts
+        .filter((p) => p.warrantyCaseId === caso.id)
+        .reduce((suma, p) => suma.add(p.lineTotal), new Prisma.Decimal(0));
+
+      pdf.seccion('Trabajo realizado').parrafo(caso.solution, 'Pendiente de ejecución.');
+      pdf
+        .seccion('Recomendaciones')
+        .parrafo(caso.recommendations, 'Sin recomendaciones.');
+
+      pdf.total(
+        excedente.greaterThan(0) ? this.dinero(excedente, orden.currency) : 'Sin cargo',
+        excedente.greaterThan(0)
+          ? caso.surchargePaymentMethod
+            ? this.paymentLabel(caso.surchargePaymentMethod)
+            : caso.surchargePaid === false
+              ? 'Pendiente de pago'
+              : '—'
+          : 'No aplica',
+      );
+    } else {
+      pdf.seccion('Trabajo realizado').parrafo(orden.solution, 'Pendiente de ejecución.');
+      pdf
+        .seccion('Recomendaciones')
+        .parrafo(orden.recommendations, 'Sin recomendaciones.');
+
+      pdf.total(
+        this.dinero(orden.totalCost, orden.currency),
+        orden.paymentMethod ? this.paymentLabel(orden.paymentMethod) : '—',
+      );
+    }
+
+    pdf.centrado(GARANTIA_SALIDA, 18).centrado([DIRECCION_4TECH], 0);
+
+    return {
+      buffer: await pdf.build(),
+      fileName: `salida_${orden.orderNumber}${this.sufijo(caso)}.pdf`,
+    };
+  }
+
+  private casoDeGarantia(
+    orden: Awaited<ReturnType<DocumentsService['cargarOrden']>>,
+    garantia?: number,
+  ) {
+    if (garantia === undefined) return null;
+
+    const caso = orden.warrantyCases.find((c) => c.sequence === garantia);
+    if (!caso) {
+      throw new NotFoundException(
+        `La orden ${orden.orderNumber} no tiene la garantía #${garantia}`,
+      );
+    }
+    return caso;
+  }
+
+  private sufijo(caso: { sequence: number } | null): string {
+    return caso ? `_garantia-${caso.sequence}` : '';
+  }
+
+  /** Lo que comparten los dos formatos, en el orden de la plantilla. */
+  private bloquesComunes(
+    pdf: Formato4Tech,
+    orden: Awaited<ReturnType<DocumentsService['cargarOrden']>>,
+    caso: { reason: string } | null,
+  ): void {
+    const cliente = orden.customer;
+
+    pdf.seccion('Datos del cliente').lista([
+      ['Nombre completo', cliente.companyName ?? cliente.fullName],
+      ['Celular', cliente.phone],
+      ['Correo', cliente.email],
+      ['Dirección', cliente.address],
+      ['Ciudad', cliente.city],
+    ]);
+
+    const accesorios = this.parseAccessories(orden.intakeAccessories)
+      .map((a) => (a.quantity > 1 ? `${a.name} (x${a.quantity})` : a.name))
+      .join(', ');
+
+    pdf.seccion('Información sobre el equipo').columnas(
+      [
+        ['Tipo', orden.equipment ? ETIQUETAS_EQUIPO[orden.equipment.type] : null],
+        ['Marca y modelo', this.describeEquipment(orden.equipment)],
+        ['Serial', orden.equipment?.serialNumber],
+      ],
+      [
+        ['Accesorios adicionales', accesorios || 'Ninguno'],
+        ['Estado del equipo', orden.intakeCondition || 'Sin observaciones'],
+        ['Recibido por', orden.createdBy?.fullName],
+      ],
+    );
+
+    // En una garantía, la falla es el motivo con que volvió el equipo.
+    pdf
+      .seccion('Falla reportada por el cliente')
+      .parrafo(caso ? caso.reason : orden.reportedProblem);
+
+    pdf.seccion('Condiciones del servicio').columnas(
+      [
+        ['Tipo de servicio', ETIQUETAS_TIPO_SERVICIO[orden.serviceKind]],
+        [
+          'Entrega estimada',
+          orden.promisedAt ? this.fecha(orden.promisedAt) : 'Por confirmar',
+        ],
+        [
+          'Presupuesto inicial',
+          orden.laborCost.greaterThan(0)
+            ? this.dinero(orden.laborCost, orden.currency)
+            : 'Pendiente de diagnóstico',
+        ],
+      ],
+      [
+        ['Prioridad', ETIQUETAS_PRIORIDAD[orden.priority]],
+        ['Respaldo de datos', orden.hasBackup ? 'Sí' : 'No'],
+      ],
+    );
+
+    pdf.linea(
+      'Técnico a cargo',
+      orden.assignedTo?.fullName ?? 'Pendiente por asignar',
+      !orden.assignedTo,
+    );
+  }
+
+  private async cargarOrden(orderId: string) {
     const orden = await this.prisma.serviceOrder.findUnique({
       where: { id: orderId },
       include: {
         customer: true,
         equipment: true,
         createdBy: { select: { fullName: true } },
+        assignedTo: { select: { fullName: true } },
+        warrantyCases: { orderBy: { sequence: 'asc' } },
+        parts: {
+          where: { warrantyCaseId: { not: null } },
+          select: { warrantyCaseId: true, lineTotal: true },
+        },
       },
     });
 
     if (!orden || orden.deletedAt) throw new NotFoundException('La orden no existe');
-
-    // El texto narrativo y el pie los manda la plantilla activa; si no
-    // hay plantilla se usan los ajustes de siempre, para que la
-    // generación del PDF nunca dependa de ella.
-    const plantilla = await this.templates.renderForDocument('orden.recepcion', {
-      orderId: orden.id,
-    });
-
-    const aviso =
-      plantilla?.body?.trim() ||
-      (await this.settings.get<string>('documentos.textoRecepcion', ''));
-
-    const pie =
-      plantilla?.footerNote?.trim() ||
-      `Conserva este comprobante y tu número de orden ${orden.orderNumber}: lo ` +
-        `necesitarás para consultar el avance y para retirar el equipo.`;
-
-    const pdf = new PdfBuilder(this.empresa(), {
-      title: `Comprobante de recepción ${orden.orderNumber}`,
-      subject: 'Recepción de equipo para servicio técnico',
-    });
-
-    pdf.header('Comprobante de recepción', orden.orderNumber);
-
-    // --- Cliente ---
-    pdf.section('Datos del cliente').dataGrid([
-      ['Cliente', orden.customer.companyName ?? orden.customer.fullName],
-      ['Código', orden.customer.code],
-      ['Documento', orden.customer.documentId],
-      ['Teléfono', orden.customer.phone],
-      ['Correo', orden.customer.email],
-      ['Ciudad', orden.customer.city],
-    ]);
-
-    // --- Equipo ---
-    pdf.section('Equipo recibido').dataGrid([
-      ['Tipo', orden.equipment?.type],
-      ['Marca y modelo', this.describeEquipment(orden.equipment)],
-      ['Número de serie', orden.equipment?.serialNumber],
-      ['Etiqueta interna', orden.equipment?.internalTag],
-      ['Recibido el', orden.receivedAt.toLocaleString('es')],
-      ['Recibido por', orden.createdBy?.fullName],
-    ]);
-
-    // --- Accesorios: lo que más genera discusiones al entregar ---
-    pdf.section('Accesorios entregados');
-
-    const accesorios = this.parseAccessories(orden.intakeAccessories);
-
-    pdf.table(
-      ['Accesorio', 'Cantidad', 'Observación'],
-      accesorios.map((a) => [a.name, String(a.quantity), a.note ?? '—']),
-      {
-        widths: [0.45, 0.15, 0.4],
-        align: ['left', 'center', 'left'],
-        emptyMessage: 'El cliente no entregó accesorios con el equipo.',
-      },
-    );
-
-    // --- Estado físico ---
-    pdf.section('Estado del equipo al recibirlo');
-    pdf.paragraph(orden.intakeCondition, {
-      placeholder: 'No se registraron observaciones sobre el estado físico del equipo.',
-    });
-
-    // --- Falla reportada ---
-    pdf.section('Falla reportada por el cliente');
-    pdf.paragraph(orden.reportedProblem);
-
-    if (orden.customerNotes?.trim()) {
-      pdf.section('Observaciones del cliente');
-      pdf.paragraph(orden.customerNotes);
-    }
-
-    // --- Condiciones del servicio ---
-    pdf.section('Condiciones del servicio').dataGrid(
-      [
-        ['Tipo de servicio', ETIQUETAS_TIPO_SERVICIO[orden.serviceKind]],
-        ['Prioridad', ETIQUETAS_PRIORIDAD[orden.priority]],
-        [
-          'Entrega estimada',
-          orden.promisedAt ? orden.promisedAt.toLocaleDateString('es') : 'Por confirmar',
-        ],
-        [
-          'Respaldo de datos',
-          orden.hasBackup
-            ? 'El cliente declara tener respaldo'
-            : 'El cliente NO declara tener respaldo',
-        ],
-        [
-          'Presupuesto inicial',
-          orden.laborCost.greaterThan(0)
-            ? `${orden.laborCost.toFixed(2)} ${orden.currency} (mano de obra estimada)`
-            : 'Pendiente de diagnóstico',
-        ],
-      ],
-      2,
-    );
-
-    if (aviso) pdf.notice(aviso);
-
-    pdf.notice(pie);
-
-    pdf.signatures(['Firma del cliente', 'Firma de quien recibe']);
-    pdf.footer(`${this.empresa().name} — Comprobante de recepción ${orden.orderNumber}`);
-
-    return {
-      buffer: await pdf.build(),
-      fileName: `recepcion_${orden.orderNumber}.pdf`,
-    };
+    return orden;
   }
 
-  // ==================================================================
-  //  Orden de servicio para el cliente
-  // ==================================================================
+  /** El logo que se subió en Ajustes; si no hay, el de la configuración. */
+  private async logoPath(): Promise<string | null> {
+    const url = await this.settings.get<string>('marca.logoSidebar', '');
+    const indice = url.indexOf('/marca/');
 
-  async buildOrderDocument(
-    orderId: string,
-  ): Promise<{ buffer: Buffer; fileName: string }> {
-    const orden = await this.prisma.serviceOrder.findUnique({
-      where: { id: orderId },
-      include: {
-        customer: true,
-        equipment: true,
-        assignedTo: { select: { fullName: true } },
-        parts: { orderBy: { createdAt: 'asc' } },
-        warranties: { orderBy: { startsAt: 'asc' } },
-        notes: {
-          where: { visibility: 'CUSTOMER', deletedAt: null },
-          orderBy: { createdAt: 'asc' },
-          select: { body: true, createdAt: true },
-        },
-      },
-    });
-
-    if (!orden || orden.deletedAt) throw new NotFoundException('La orden no existe');
-
-    const plantilla = await this.templates.renderForDocument('orden.entrega', {
-      orderId: orden.id,
-    });
-
-    const textoGarantia =
-      plantilla?.body?.trim() ||
-      (await this.settings.get<string>('documentos.textoGarantia', ''));
-
-    const pieLegal = plantilla?.footerNote?.trim();
-
-    const pdf = new PdfBuilder(this.empresa(), {
-      title: `Orden de servicio ${orden.orderNumber}`,
-      subject: 'Informe de servicio técnico',
-    });
-
-    pdf.header('Orden de servicio', orden.orderNumber, ETIQUETAS_ESTADO[orden.status]);
-
-    // --- Cliente y equipo ---
-    pdf.section('Cliente y equipo').dataGrid([
-      ['Cliente', orden.customer.companyName ?? orden.customer.fullName],
-      ['Código', orden.customer.code],
-      ['Teléfono', orden.customer.phone],
-      ['Documento', orden.customer.documentId],
-      ['Equipo', this.describeEquipment(orden.equipment)],
-      ['Número de serie', orden.equipment?.serialNumber],
-    ]);
-
-    // --- Fechas y responsable ---
-    pdf.section('Trazabilidad').dataGrid([
-      ['Recibido', orden.receivedAt.toLocaleString('es')],
-      ['Técnico responsable', orden.assignedTo?.fullName ?? 'Sin asignar'],
-      [
-        'Completado',
-        orden.completedAt ? orden.completedAt.toLocaleString('es') : 'En proceso',
-      ],
-      [
-        'Entregado',
-        orden.deliveredAt
-          ? `${orden.deliveredAt.toLocaleString('es')}${
-              orden.deliveredToName ? ` a ${orden.deliveredToName}` : ''
-            }`
-          : 'Pendiente de entrega',
-      ],
-      ['Tipo de servicio', ETIQUETAS_TIPO_SERVICIO[orden.serviceKind]],
-      ['Estado', ETIQUETAS_ESTADO[orden.status]],
-    ]);
-
-    // --- El trabajo ---
-    pdf.section('Falla reportada');
-    pdf.paragraph(orden.reportedProblem);
-
-    pdf.section('Diagnóstico');
-    pdf.paragraph(orden.diagnosis, { placeholder: 'Pendiente de diagnóstico.' });
-
-    pdf.section('Trabajo realizado');
-    pdf.paragraph(orden.solution, { placeholder: 'Pendiente de ejecución.' });
-
-    if (orden.recommendations?.trim()) {
-      pdf.section('Recomendaciones');
-      pdf.paragraph(orden.recommendations);
+    if (indice !== -1) {
+      const ruta = this.files.absolutePath(url.slice(indice + 1));
+      if (ruta) return ruta;
     }
 
-    // --- Componentes instalados y su garantía ---
-    pdf.section('Componentes instalados');
+    return this.empresa().logoPath || null;
+  }
 
-    pdf.table(
-      ['Componente', 'Condición', 'Cant.', 'Garantía', 'Importe'],
-      orden.parts.map((p) => [
-        p.sku ? `${p.description}\n${p.sku}` : p.description,
-        this.conditionLabel(p.condition),
-        String(p.quantity),
-        p.hasWarranty && p.warrantyMonths > 0
-          ? `${p.warrantyMonths} ${p.warrantyMonths === 1 ? 'mes' : 'meses'}`
-          : 'Sin garantía',
-        `${p.lineTotal.toFixed(2)}`,
-      ]),
-      {
-        widths: [0.37, 0.15, 0.09, 0.19, 0.2],
-        align: ['left', 'left', 'center', 'left', 'right'],
-        emptyMessage: 'No se instalaron componentes en esta orden.',
-      },
-    );
+  private fechaHora(fecha: Date): string {
+    return fecha.toLocaleString('es-CO', { timeZone: this.zonaHoraria() });
+  }
 
-    // --- Importes ---
-    const totales: Array<[string, string]> = [
-      ['Mano de obra', `${orden.laborCost.toFixed(2)} ${orden.currency}`],
-      ['Componentes', `${orden.partsCost.toFixed(2)} ${orden.currency}`],
-    ];
+  private fecha(fecha: Date): string {
+    return fecha.toLocaleDateString('es-CO', { timeZone: this.zonaHoraria() });
+  }
 
-    if (orden.discount.greaterThan(0)) {
-      totales.push(['Descuento', `-${orden.discount.toFixed(2)} ${orden.currency}`]);
-    }
+  private zonaHoraria(): string {
+    return this.config.get<string>('app.timezone') ?? 'America/Bogota';
+  }
 
-    totales.push(['TOTAL', `${orden.totalCost.toFixed(2)} ${orden.currency}`]);
-
-    pdf.totals(totales);
-
-    pdf.dataGrid(
-      [
-        ['Estado del pago', orden.isPaid ? 'Pagado' : 'Pendiente de pago'],
-        [
-          'Forma de pago',
-          orden.paymentMethod ? this.paymentLabel(orden.paymentMethod) : '—',
-        ],
-      ],
-      2,
-    );
-
-    // --- Garantías ---
-    if (orden.warranties.length > 0) {
-      pdf.section('Garantías emitidas');
-
-      pdf.table(
-        ['Código', 'Cubre', 'Vigencia', 'Estado'],
-        orden.warranties.map((w) => [
-          w.code,
-          w.itemName,
-          w.endsAt ? `Hasta ${w.endsAt.toLocaleDateString('es')}` : 'Sin cobertura',
-          this.warrantyLabel(w.status),
-        ]),
-        {
-          widths: [0.22, 0.38, 0.22, 0.18],
-          align: ['left', 'left', 'left', 'left'],
-        },
-      );
-    }
-
-    if (orden.serviceWarrantyDays > 0) {
-      pdf.notice(
-        `La mano de obra de esta orden tiene ${orden.serviceWarrantyDays} días de ` +
-          `garantía contados desde la fecha de entrega, y cubre únicamente la ` +
-          `falla descrita en este documento.`,
-      );
-    }
-
-    // --- Avisos al cliente registrados durante el trabajo ---
-    if (orden.notes.length > 0) {
-      pdf.section('Avisos durante el servicio');
-
-      for (const nota of orden.notes) {
-        pdf.paragraph(`${nota.createdAt.toLocaleDateString('es')} — ${nota.body}`);
-      }
-    }
-
-    if (textoGarantia) pdf.notice(textoGarantia);
-    if (pieLegal) pdf.notice(pieLegal);
-
-    pdf.signatures(['Firma del cliente', 'Firma del taller']);
-    pdf.footer(`${this.empresa().name} — Orden ${orden.orderNumber}`);
-
-    return {
-      buffer: await pdf.build(),
-      fileName: `orden_${orden.orderNumber}.pdf`,
-    };
+  private dinero(valor: Prisma.Decimal, moneda: string): string {
+    return new Intl.NumberFormat('es-CO', {
+      style: 'currency',
+      currency: moneda,
+      maximumFractionDigits: 0,
+    }).format(valor.toNumber());
   }
 
   // ==================================================================

@@ -49,11 +49,7 @@ export type ItemCondition = 'NEW' | 'USED' | 'REFURBISHED' | 'DAMAGED' | 'FOR_PA
 
 /** Los cuatro niveles de venta que define el administrador, más el manual. */
 export type PriceTier =
-  | 'DISTRIBUTOR'
-  | 'DISTRIBUTOR_MIN'
-  | 'END_USER'
-  | 'END_USER_MIN'
-  | 'CUSTOM';
+  'DISTRIBUTOR' | 'DISTRIBUTOR_MIN' | 'END_USER' | 'END_USER_MIN' | 'CUSTOM';
 
 export type StockMovementType =
   | 'PURCHASE_IN'
@@ -67,12 +63,7 @@ export type StockMovementType =
   | 'WARRANTY_OUT';
 
 export type SaleStatus =
-  | 'DRAFT'
-  | 'CONFIRMED'
-  | 'PAID'
-  | 'PARTIALLY_PAID'
-  | 'CANCELLED'
-  | 'REFUNDED';
+  'DRAFT' | 'CONFIRMED' | 'PAID' | 'PARTIALLY_PAID' | 'CANCELLED' | 'REFUNDED';
 
 export type PaymentMethod = 'CASH' | 'TRANSFER' | 'CARD' | 'CREDIT' | 'MIXED' | 'OTHER';
 
@@ -317,6 +308,8 @@ export interface OrderEvidence {
   isPublic: boolean;
   createdAt: string;
   uploadedBy?: { id: string; fullName: string } | null;
+  /** Subida durante una garantía. Null = antes de cualquier garantía. */
+  warrantyCaseId?: string | null;
 }
 
 export interface OrderPart {
@@ -337,6 +330,10 @@ export interface OrderPart {
   createdAt: string;
   addedBy?: { id: string; fullName: string } | null;
   inventoryItem?: { id: string; sku: string; name: string; stockQty: number } | null;
+  /** Pieza puesta en una garantía. Null = instalación original. */
+  warrantyCaseId?: string | null;
+  /** Componente instalado que esta pieza sustituye. */
+  replacesPartId?: string | null;
 }
 
 export interface OrderStatusHistoryEntry {
@@ -348,6 +345,33 @@ export interface OrderStatusHistoryEntry {
   note?: string | null;
   createdAt: string;
   changedBy?: { id: string; fullName: string } | null;
+  /** Rama de garantía del movimiento. Null = trabajo original. */
+  warrantyCaseId?: string | null;
+}
+
+export type WarrantyCaseStatus = 'OPEN' | 'RESOLVED';
+
+/** Reapertura de una orden entregada para atender una garantía. */
+export interface OrderWarrantyCase {
+  id: string;
+  sequence: number;
+  status: WarrantyCaseStatus;
+  reason: string;
+  diagnosis?: string | null;
+  solution?: string | null;
+  recommendations?: string | null;
+  openedBy?: { id: string; fullName: string } | null;
+  openedAt: string;
+  completedAt?: string | null;
+  resolvedAt?: string | null;
+  deliveredToName?: string | null;
+  /** Observación obligatoria de la entrega de la garantía. */
+  deliveryNote?: string | null;
+  /** Solo si hubo excedente: si se pagó y cómo. */
+  surchargePaid?: boolean | null;
+  surchargePaymentMethod?: PaymentMethod | null;
+  /** Lo que paga el cliente de más por elegir piezas más costosas. */
+  surchargeTotal: number;
 }
 
 export interface ServiceOrderSummary {
@@ -384,7 +408,10 @@ export interface ServiceOrderSummary {
  * verdad depende del rol — el servidor recorta la respuesta para los
  * técnicos — y por eso los campos sensibles son opcionales.
  */
-export interface ServiceOrder extends Omit<ServiceOrderSummary, 'customer' | 'equipment'> {
+export interface ServiceOrder extends Omit<
+  ServiceOrderSummary,
+  'customer' | 'equipment'
+> {
   customer: Pick<Customer, 'id' | 'code' | 'fullName' | 'type'> & {
     phone?: string | null;
     email?: string | null;
@@ -422,6 +449,9 @@ export interface ServiceOrder extends Omit<ServiceOrderSummary, 'customer' | 'eq
   parts: OrderPart[];
   statusHistory: OrderStatusHistoryEntry[];
   warranties: Warranty[];
+  warrantyCases: OrderWarrantyCase[];
+  /** Garantía en curso; null si la orden no está reabierta. */
+  activeWarrantyCaseId: string | null;
   /** Solo lo recibe el administrador. */
   trackingUrl?: string;
   updatedAt: string;
@@ -912,6 +942,19 @@ export interface TrackingResult {
     caption?: string | null;
   }>;
   timeline: Array<{ status: OrderStatus; label: string; at: string }>;
+  /** Una rama por cada vez que el equipo volvió por garantía. */
+  warrantyBranches?: Array<{
+    sequence: number;
+    isOpen: boolean;
+    openedAt: string;
+    resolvedAt?: string | null;
+    solution?: string | null;
+    recommendations?: string | null;
+    /** Excedente que paga el cliente en esta garantía (0 = sin cargo). */
+    surchargeTotal?: number;
+    surchargePaid?: boolean;
+    timeline: Array<{ status: OrderStatus; label: string; at: string }>;
+  }>;
   installedParts: Array<{
     description: string;
     quantity: number;
@@ -922,6 +965,14 @@ export interface TrackingResult {
     unitPrice: number;
     /** Lo que suma la línea: precio por cantidad. */
     lineTotal: number;
+    /** Posición de la pieza en la lista: así la referencian los reemplazos. */
+    ref?: number;
+    /** Pieza puesta en una garantía. */
+    isWarrantyReplacement?: boolean;
+    /** Número de la garantía en que se puso. */
+    warrantySequence?: number | null;
+    /** `ref` de la pieza instalada que sustituye, si fue un cambio. */
+    replacesRef?: number | null;
   }>;
   warranties: Array<{
     code: string;
@@ -1066,11 +1117,7 @@ export interface GlobalSearchResult {
 // ---------------------------------------------------------------------
 
 export type MaintenanceGroup =
-  | 'usuarios'
-  | 'operativo'
-  | 'registros'
-  | 'sesiones'
-  | 'configuracion';
+  'usuarios' | 'operativo' | 'registros' | 'sesiones' | 'configuracion';
 
 export interface MaintenanceTableSummary {
   tabla: string;

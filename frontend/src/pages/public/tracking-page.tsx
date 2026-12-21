@@ -29,6 +29,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label, Separator } from '@/components/ui/primitives';
 import { SectionLoader } from '@/components/shared/full-page-loader';
+import { HistoryBranches } from '@/components/orders/history-branches';
 import type { IntakeAccessory, TrackingResult } from '@/types';
 
 /**
@@ -182,6 +183,8 @@ function Marco({
     <div className="min-h-screen bg-muted/30">
       <header className="border-b bg-background">
         <div className="mx-auto flex h-16 max-w-3xl items-center gap-3 px-4">
+          {/* El logo ya dice de quién es la página: el nombre solo sale
+              cuando no hay logo cargado. */}
           {logoSidebar ? (
             <img
               src={logoSidebar}
@@ -189,14 +192,15 @@ function Marco({
               className="h-9 w-auto max-w-[180px] object-contain"
             />
           ) : (
-            <div className="flex size-8 items-center justify-center rounded-lg bg-primary">
-              <Wrench className="size-4 text-primary-foreground" />
-            </div>
+            <>
+              <div className="flex size-8 items-center justify-center rounded-lg bg-primary">
+                <Wrench className="size-4 text-primary-foreground" />
+              </div>
+              <span className="text-sm font-semibold">
+                {companyName ?? 'Seguimiento de tu equipo'}
+              </span>
+            </>
           )}
-
-          <span className="text-sm font-semibold">
-            {companyName ?? 'Seguimiento de tu equipo'}
-          </span>
         </div>
       </header>
 
@@ -292,15 +296,38 @@ function SeguimientoDetalle({
   const entregado = datos.status === 'DELIVERED';
   const cancelado = datos.status === 'CANCELLED';
   const accesorios = (datos.intakeAccessories ?? []) as IntakeAccessory[];
+  const ramasGarantia = datos.warrantyBranches ?? [];
+  const garantiaEnCurso = ramasGarantia.find((rama) => rama.isOpen);
 
   // El taller no es responsable de IVA: el total es mano de obra más
   // repuestos, menos el descuento. No hay línea de impuesto.
   const hayDesglose = datos.laborCost > 0 || datos.partsCost > 0 || datos.discount > 0;
 
-  const totalComponentes = datos.installedParts.reduce(
+  // El excedente de las garantías se suma al costo del servicio.
+  const ramasConExcedente = ramasGarantia.filter(
+    (rama) => (rama.surchargeTotal ?? 0) > 0,
+  );
+  const totalConExcedente =
+    datos.total +
+    ramasConExcedente.reduce((suma, rama) => suma + (rama.surchargeTotal ?? 0), 0);
+  const excedentePendiente = ramasConExcedente.some((rama) => !rama.surchargePaid);
+  const estadoPago = !datos.isPaid
+    ? 'Pendiente de pago al retirar'
+    : excedentePendiente
+      ? 'Servicio pagado · excedente pendiente de pago'
+      : 'Pagado';
+
+  // Lo cobrado en el servicio original y lo de las garantías, por separado.
+  const piezasOriginales = datos.installedParts.filter((p) => !p.isWarrantyReplacement);
+  const reemplazos = datos.installedParts.filter((p) => p.isWarrantyReplacement);
+  const agregadasEnGarantia = reemplazos.filter(
+    (p) => p.replacesRef === null || p.replacesRef === undefined,
+  );
+  const totalComponentes = piezasOriginales.reduce(
     (suma, parte) => suma + parte.lineTotal,
     0,
   );
+  const totalExcedente = reemplazos.reduce((suma, parte) => suma + parte.lineTotal, 0);
 
   return (
     <>
@@ -411,7 +438,52 @@ function SeguimientoDetalle({
 
       {/* ================= Avance ================= */}
 
-      {datos.timeline.length > 0 && (
+      {/*
+        Con garantías, el historial se dibuja en ramas: el recorrido
+        original y, desprendida de él, cada vez que el equipo volvió.
+        Sin garantías se queda la lista de siempre.
+      */}
+      {datos.timeline.length > 0 && ramasGarantia.length > 0 && (
+        <Card className={cn(garantiaEnCurso && 'border-amber-500/40')}>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Historial del estado</CardTitle>
+            {garantiaEnCurso && (
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Tu equipo está en el taller por garantía. Lo entregado la primera vez se
+                conserva tal cual; la garantía tiene su propio recorrido.
+              </p>
+            )}
+          </CardHeader>
+
+          <CardContent>
+            <HistoryBranches
+              etiquetaTronco="Servicio original"
+              tronco={datos.timeline.map((paso) => ({
+                key: `${paso.status}-${paso.at}`,
+                titulo: paso.label,
+                meta: formatDateTime(paso.at),
+              }))}
+              ramas={ramasGarantia.map((rama) => ({
+                key: `garantia-${rama.sequence}`,
+                sequence: rama.sequence,
+                abierta: rama.isOpen,
+                subtitulo: rama.isOpen
+                  ? `Ingresó el ${formatDate(rama.openedAt)}`
+                  : rama.resolvedAt
+                    ? `Entregada el ${formatDate(rama.resolvedAt)}`
+                    : undefined,
+                hitos: rama.timeline.map((paso) => ({
+                  key: `${rama.sequence}-${paso.status}-${paso.at}`,
+                  titulo: paso.label,
+                  meta: formatDateTime(paso.at),
+                })),
+              }))}
+            />
+          </CardContent>
+        </Card>
+      )}
+
+      {datos.timeline.length > 0 && ramasGarantia.length === 0 && (
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Historial del estado</CardTitle>
@@ -500,6 +572,31 @@ function SeguimientoDetalle({
         </Card>
       )}
 
+      {/* Lo que se hizo en cada garantía, separado del servicio original. */}
+      {ramasGarantia
+        .filter((rama) => rama.solution || rama.recommendations)
+        .map((rama) => (
+          <Card key={rama.sequence} className="border-amber-500/40">
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Settings className="size-4 text-amber-600 dark:text-amber-400" />
+                Informe de la garantía #{rama.sequence}
+              </CardTitle>
+            </CardHeader>
+
+            <CardContent className="space-y-4">
+              {rama.solution && <Dato label="Trabajo realizado">{rama.solution}</Dato>}
+
+              {rama.recommendations && (
+                <>
+                  <Separator />
+                  <Dato label="Recomendaciones">{rama.recommendations}</Dato>
+                </>
+              )}
+            </CardContent>
+          </Card>
+        ))}
+
       {/* ================= Fotos ================= */}
 
       {datos.photos.length > 0 && (
@@ -554,71 +651,78 @@ function SeguimientoDetalle({
           </CardHeader>
 
           <CardContent className="space-y-3">
-            {datos.installedParts.map((parte, indice) => (
-              <div
-                key={indice}
-                className="flex items-start justify-between gap-3 border-b pb-3 last:border-0 last:pb-0"
-              >
-                <div className="min-w-0 space-y-1.5">
-                  <p className="text-sm font-medium">{parte.description}</p>
+            {/*
+              Cada cambio por garantía cuelga, como una rama, de la pieza
+              que sustituyó. Así el cliente ve qué se cambió por qué y que
+              solo se le cobra la diferencia, no la pieza otra vez.
+            */}
+            {piezasOriginales.map((parte) => {
+              const cambios = reemplazos.filter((r) => r.replacesRef === parte.ref);
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    {/*
-                      La cantidad va en etiqueta y no en texto gris al
-                      pie: ahí se confunde con una nota al margen y el
-                      cliente no cae en que le cobran varias unidades.
-                      Con más de una se escribe la cuenta entera —«3 ×
-                      UND $128.000»— porque si solo ve el total, la
-                      cifra no cuadra con el precio por pieza que le
-                      dijeron y la duda acaba en una llamada al taller.
-                    */}
-                    <Badge>
-                      Cantidad: {parte.quantity}
-                      {parte.quantity > 1 &&
-                        ` × UND ${formatMoney(parte.unitPrice, datos.currency)}`}
-                    </Badge>
+              return (
+                <div key={parte.ref} className="border-b pb-3 last:border-0 last:pb-0">
+                  <FilaComponente
+                    parte={parte}
+                    moneda={datos.currency}
+                    reemplazadaEn={cambios[0]?.warrantySequence ?? undefined}
+                  />
 
-                    {parte.condition !== 'NEW' && (
-                      <span className="text-xs text-muted-foreground">
-                        pieza de segunda mano
-                      </span>
-                    )}
-                  </div>
+                  {cambios.map((cambio) => (
+                    <RamaCambio key={cambio.ref} parte={cambio} moneda={datos.currency} />
+                  ))}
                 </div>
+              );
+            })}
 
-                <div className="flex shrink-0 flex-col items-end gap-1.5">
-                  <p className="font-mono text-sm font-medium tabular-nums">
-                    {parte.lineTotal > 0
-                      ? formatMoney(parte.lineTotal, datos.currency)
-                      : 'Sin cargo'}
-                  </p>
-
-                  {parte.hasWarranty && parte.warrantyMonths > 0 ? (
-                    <Badge variant="success">
-                      {parte.warrantyMonths}{' '}
-                      {parte.warrantyMonths === 1 ? 'mes' : 'meses'} de garantía
-                    </Badge>
-                  ) : (
-                    <Badge variant="secondary">Sin garantía</Badge>
-                  )}
-                </div>
+            {/* Piezas que se agregaron en una garantía sin sustituir otra. */}
+            {agregadasEnGarantia.length > 0 && (
+              <div className="space-y-2 border-t pt-3">
+                <p className="text-xs font-medium uppercase tracking-wide text-primary">
+                  Agregadas en la garantía
+                </p>
+                {agregadasEnGarantia.map((parte) => (
+                  <RamaCambio
+                    key={parte.ref}
+                    parte={parte}
+                    moneda={datos.currency}
+                    sinOrigen
+                  />
+                ))}
               </div>
-            ))}
+            )}
 
             {/*
               El total de los componentes se repite aquí porque es la
               suma de lo que el cliente acaba de leer línea a línea: sin
               él hay que sumarlo a mano para comprobar que cuadra con el
-              desglose del cobro.
+              desglose del cobro. El excedente de la garantía va aparte:
+              no es parte de lo que se cobró en el servicio original.
             */}
-            {totalComponentes > 0 && (
-              <div className="flex items-center justify-between gap-3 pt-1">
-                <span className="text-sm text-muted-foreground">
-                  Total en componentes
-                </span>
-                <span className="font-mono text-sm font-semibold tabular-nums">
-                  {formatMoney(totalComponentes, datos.currency)}
-                </span>
+            {(totalComponentes > 0 || totalExcedente > 0) && (
+              <div className="space-y-1.5 border-t pt-3">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-sm text-muted-foreground">
+                    {reemplazos.length > 0
+                      ? 'Total en componentes (servicio original)'
+                      : 'Total en componentes'}
+                  </span>
+                  <span className="font-mono text-sm font-semibold tabular-nums">
+                    {formatMoney(totalComponentes, datos.currency)}
+                  </span>
+                </div>
+
+                {reemplazos.length > 0 && (
+                  <div className="flex items-center justify-between gap-3 rounded-md bg-primary/10 px-2.5 py-2">
+                    <span className="text-sm text-primary">
+                      Excedente por cambios en garantía
+                    </span>
+                    <span className="font-mono text-sm font-semibold tabular-nums text-primary">
+                      {totalExcedente > 0
+                        ? `+ ${formatMoney(totalExcedente, datos.currency)}`
+                        : 'Sin cargo'}
+                    </span>
+                  </div>
+                )}
               </div>
             )}
           </CardContent>
@@ -716,7 +820,7 @@ function SeguimientoDetalle({
 
       {/* ================= Cobro ================= */}
 
-      {datos.total > 0 && (
+      {totalConExcedente > 0 && (
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-base">
@@ -754,21 +858,32 @@ function SeguimientoDetalle({
                     destacado
                   />
                 )}
-
-                <Separator />
               </>
             )}
+
+            {/*
+              El excedente de cada garantía se suma aparte: el servicio
+              original ya se cobró, y así el cliente ve de dónde sale la
+              diferencia en el total.
+            */}
+            {ramasConExcedente.map((rama) => (
+              <LineaCobro
+                key={rama.sequence}
+                label={`Excedente garantía #${rama.sequence}`}
+                valor={`+ ${formatMoney(rama.surchargeTotal ?? 0, datos.currency)}`}
+              />
+            ))}
+
+            {(hayDesglose || ramasConExcedente.length > 0) && <Separator />}
 
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-medium">Total a pagar</p>
-                <p className="text-xs text-muted-foreground">
-                  {datos.isPaid ? 'Pagado' : 'Pendiente de pago al retirar'}
-                </p>
+                <p className="text-xs text-muted-foreground">{estadoPago}</p>
               </div>
 
               <p className="font-mono text-xl font-semibold tabular-nums">
-                {formatMoney(datos.total, datos.currency)}
+                {formatMoney(totalConExcedente, datos.currency)}
               </p>
             </div>
           </CardContent>
@@ -920,6 +1035,157 @@ function Contacto({
 }
 
 /** Una línea del desglose del cobro. */
+type PiezaPublica = TrackingResult['installedParts'][number];
+
+function EtiquetaGarantiaPieza({ parte }: { parte: PiezaPublica }) {
+  return parte.hasWarranty && parte.warrantyMonths > 0 ? (
+    <Badge variant="success">
+      {parte.warrantyMonths} {parte.warrantyMonths === 1 ? 'mes' : 'meses'} de garantía
+    </Badge>
+  ) : (
+    <Badge variant="secondary">Sin garantía</Badge>
+  );
+}
+
+/** Una pieza del servicio original. */
+function FilaComponente({
+  parte,
+  moneda,
+  reemplazadaEn,
+}: {
+  parte: PiezaPublica;
+  moneda: string;
+  /** Número de la garantía en que se cambió esta pieza. */
+  reemplazadaEn?: number;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0 space-y-1.5">
+        <p
+          className={cn(
+            'text-sm font-medium',
+            reemplazadaEn && 'text-muted-foreground line-through decoration-primary/60',
+          )}
+        >
+          {parte.description}
+        </p>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {/*
+            La cantidad va en etiqueta y no en texto gris al pie: ahí se
+            confunde con una nota al margen y el cliente no cae en que le
+            cobran varias unidades. Con más de una se escribe la cuenta
+            entera —«3 × UND $128.000»— porque si solo ve el total, la
+            cifra no cuadra con el precio por pieza que le dijeron.
+          */}
+          <Badge>
+            Cantidad: {parte.quantity}
+            {parte.quantity > 1 && ` × UND ${formatMoney(parte.unitPrice, moneda)}`}
+          </Badge>
+
+          {parte.condition !== 'NEW' && (
+            <span className="text-xs text-muted-foreground">pieza de segunda mano</span>
+          )}
+
+          {reemplazadaEn && (
+            <Badge className="border-transparent bg-primary/10 text-primary">
+              Cambiada en la garantía #{reemplazadaEn}
+            </Badge>
+          )}
+        </div>
+      </div>
+
+      <div className="flex shrink-0 flex-col items-end gap-1.5">
+        <p
+          className={cn(
+            'font-mono text-sm font-medium tabular-nums',
+            reemplazadaEn && 'text-muted-foreground',
+          )}
+        >
+          {parte.lineTotal > 0 ? formatMoney(parte.lineTotal, moneda) : 'Sin cargo'}
+        </p>
+        {reemplazadaEn ? (
+          <span className="text-2xs text-muted-foreground">pagado en el servicio</span>
+        ) : (
+          <EtiquetaGarantiaPieza parte={parte} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Cambio por garantía, dibujado como rama que sale de la pieza que
+ * sustituye. Muestra solo lo que el cliente paga de más: el excedente.
+ */
+function RamaCambio({
+  parte,
+  moneda,
+  sinOrigen,
+}: {
+  parte: PiezaPublica;
+  moneda: string;
+  /** Pieza agregada sin sustituir otra: no hay de dónde colgarla. */
+  sinOrigen?: boolean;
+}) {
+  const conExcedente = parte.lineTotal > 0;
+
+  return (
+    <div className={cn('relative', sinOrigen ? 'pl-0' : 'pl-7 pt-2')}>
+      {!sinOrigen && (
+        <span
+          aria-hidden
+          className="absolute left-2 top-0 h-[26px] w-4 rounded-bl-[10px] border-b-2 border-l-2 border-primary/60"
+        />
+      )}
+
+      <div className="space-y-1.5 rounded-md border border-primary/30 bg-primary/[0.04] p-2.5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <p className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wide text-primary">
+              <ShieldCheck className="size-3" />
+              {sinOrigen ? 'Agregada' : 'Cambio'} en la garantía
+              {parte.warrantySequence ? ` #${parte.warrantySequence}` : ''}
+            </p>
+            <p className="text-sm font-medium">{parte.description}</p>
+          </div>
+
+          <div className="shrink-0 text-right">
+            <p
+              className={cn(
+                'font-mono text-sm font-semibold tabular-nums',
+                conExcedente ? 'text-primary' : 'text-emerald-700 dark:text-emerald-400',
+              )}
+            >
+              {conExcedente ? `+ ${formatMoney(parte.lineTotal, moneda)}` : 'Sin cargo'}
+            </p>
+            <p className="text-2xs text-muted-foreground">
+              {conExcedente ? 'excedente' : 'cubierto por la garantía'}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge>
+            Cantidad: {parte.quantity}
+            {parte.quantity > 1 &&
+              conExcedente &&
+              ` × ${formatMoney(parte.unitPrice, moneda)}`}
+          </Badge>
+          <EtiquetaGarantiaPieza parte={parte} />
+        </div>
+
+        {conExcedente && !sinOrigen && (
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Se cambió por una pieza de mayor valor: solo pagas la diferencia, no la pieza
+            completa.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function LineaCobro({
   label,
   valor,

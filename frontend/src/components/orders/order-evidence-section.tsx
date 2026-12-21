@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Camera, Eye, FileText, ImageOff, Trash2, Upload } from 'lucide-react';
+import { Camera, Eye, FileText, ImageOff, Lock, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { ordersApi } from '@/api';
@@ -52,6 +52,13 @@ export function OrderEvidenceSection({ order, onDone }: OrderEvidenceSectionProp
   const esAdmin = useAuthStore((estado) => estado.user?.role === 'ADMIN');
   const cerrada = order.status === 'DELIVERED' || order.status === 'CANCELLED';
 
+  // En garantía se pueden subir evidencias nuevas, pero las anteriores
+  // son la prueba de lo entregado: solo se borra lo de la garantía en curso.
+  const conGarantias = order.warrantyCases.length > 0;
+  const numeroGarantia = new Map(order.warrantyCases.map((c) => [c.id, c.sequence]));
+  const sePuedeBorrar = (warrantyCaseId?: string | null) =>
+    !cerrada && (!conGarantias || warrantyCaseId === order.activeWarrantyCaseId);
+
   const [grupo, setGrupo] = useState<EvidenceKind | 'TODAS'>('TODAS');
   const [vistaPrevia, setVistaPrevia] = useState<string | null>(null);
 
@@ -75,9 +82,16 @@ export function OrderEvidenceSection({ order, onDone }: OrderEvidenceSectionProp
           <div className="space-y-1">
             <CardTitle>Evidencias</CardTitle>
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Fotos del antes y el después, y documentos del trabajo. Puedes marcar las que
-              el cliente verá en su enlace de seguimiento.
+              Fotos del antes y el después, y documentos del trabajo. Puedes marcar las
+              que el cliente verá en su enlace de seguimiento.
             </p>
+            {conGarantias && !cerrada && (
+              <p className="flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-300">
+                <Lock className="size-3" />
+                Las evidencias anteriores a la garantía quedan fijas: solo se agregan
+                nuevas.
+              </p>
+            )}
           </div>
 
           {!cerrada && <UploadEvidence order={order} onDone={onDone} />}
@@ -97,7 +111,9 @@ export function OrderEvidenceSection({ order, onDone }: OrderEvidenceSectionProp
               </TabsTrigger>
 
               {GRUPOS.map((item) => {
-                const cantidad = order.evidences.filter((e) => e.kind === item.kind).length;
+                const cantidad = order.evidences.filter(
+                  (e) => e.kind === item.kind,
+                ).length;
                 if (cantidad === 0) return null;
 
                 return (
@@ -165,7 +181,15 @@ export function OrderEvidenceSection({ order, onDone }: OrderEvidenceSectionProp
                         {etiqueta}
                       </Badge>
 
-                      {evidencia.isPublic && <Badge variant="info">Visible al cliente</Badge>}
+                      {evidencia.isPublic && (
+                        <Badge variant="info">Visible al cliente</Badge>
+                      )}
+
+                      {evidencia.warrantyCaseId && (
+                        <Badge className="border-amber-500/40 bg-amber-500 text-white dark:text-amber-950">
+                          Garantía #{numeroGarantia.get(evidencia.warrantyCaseId)}
+                        </Badge>
+                      )}
                     </div>
 
                     {/* Acciones al pasar el cursor */}
@@ -183,7 +207,7 @@ export function OrderEvidenceSection({ order, onDone }: OrderEvidenceSectionProp
                         <Eye />
                       </Button>
 
-                      {!cerrada && (
+                      {sePuedeBorrar(evidencia.warrantyCaseId) && (
                         <ConfirmDialog
                           trigger={
                             <Button
@@ -217,7 +241,9 @@ export function OrderEvidenceSection({ order, onDone }: OrderEvidenceSectionProp
                     <p className="text-2xs text-muted-foreground">
                       {formatDateTime(evidencia.createdAt)}
                       {evidencia.uploadedBy && ` · ${evidencia.uploadedBy.fullName}`}
-                      {evidencia.sizeBytes ? ` · ${formatFileSize(evidencia.sizeBytes)}` : ''}
+                      {evidencia.sizeBytes
+                        ? ` · ${formatFileSize(evidencia.sizeBytes)}`
+                        : ''}
                     </p>
                   </div>
                 </div>

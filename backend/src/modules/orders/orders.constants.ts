@@ -188,3 +188,19 @@ export const ETIQUETAS_TIPO_SERVICIO: Record<string, string> = {
   BOTH: 'Hardware y software',
   OTHER: 'Otro',
 };
+
+/**
+ * Caracteres mínimos para reabrir una orden por garantía. Obliga a dejar
+ * por escrito qué falla trae el equipo de vuelta, cuándo empezó y qué
+ * dice el cliente: es lo que después decide si la garantía procede.
+ */
+export const MIN_CARACTERES_GARANTIA = 100;
+
+/** Caracteres mínimos de la observación al entregar una garantía. */
+export const MIN_CARACTERES_ENTREGA_GARANTIA = 15;
+
+/** Largo real del texto: los espacios repetidos cuentan como uno. */
+export function contarCaracteres(texto: string | null | undefined): number {
+  if (!texto) return 0;
+  return texto.replace(/\s+/g, ' ').trim().length;
+}

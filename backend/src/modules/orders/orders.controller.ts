@@ -32,8 +32,10 @@ import {
   CreateOrderNoteDto,
   DeliverOrderDto,
   QueryOrdersDto,
+  ReopenForWarrantyDto,
   UpdateOrderAdminDto,
   UpdateOrderTechnicalDto,
+  UpdateWarrantyCaseDto,
 } from './dto/order.dto';
 
 /**
@@ -239,6 +241,22 @@ export class OrdersController {
   //  Componentes instalados
   // ------------------------------------------------------------------
 
+  @Patch(':id/garantia/:caseId')
+  @ApiOperation({ summary: 'Registrar el trabajo técnico de la garantía en curso' })
+  @Audit({
+    action: 'order.warranty_work_updated',
+    entity: 'ServiceOrder',
+    entityIdFrom: 'params',
+  })
+  updateWarrantyCase(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('caseId', ParseUUIDPipe) caseId: string,
+    @Body() dto: UpdateWarrantyCaseDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.orders.updateWarrantyCase(id, caseId, dto, actor);
+  }
+
   @Post(':id/componentes')
   @ApiOperation({
     summary: 'Registrar un componente instalado y descontarlo del inventario',
@@ -290,6 +308,25 @@ export class OrdersController {
     @CurrentUser() actor: AuthenticatedUser,
   ) {
     return this.orders.deliver(id, dto, actor);
+  }
+
+  @Post(':id/garantia')
+  @AdminOnly()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Reabrir una orden entregada por garantía (motivo de 100 caracteres o más)',
+  })
+  @Audit({
+    action: 'order.warranty_reopened',
+    entity: 'ServiceOrder',
+    entityIdFrom: 'params',
+  })
+  reopenForWarranty(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ReopenForWarrantyDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.orders.reopenForWarranty(id, dto, actor);
   }
 
   @Post(':id/cancelar')
